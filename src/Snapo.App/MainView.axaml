@@ -6,7 +6,7 @@
     <!-- Thanh menu kiểu Photoshop -->
     <Border x:Name="TopBar" Grid.Row="0" Background="#2b2b2e" Padding="8,2">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="2,0,10,0">
+        <StackPanel x:Name="BrandBox" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="2,0,10,0">
           <Image Source="avares://Snapo.App/Assets/logo.png" Width="24" Height="24" />
           <TextBlock x:Name="TitleText" Text="Snapo Photo" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
         </StackPanel>

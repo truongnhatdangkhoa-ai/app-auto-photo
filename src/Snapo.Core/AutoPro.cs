@@ -156,7 +156,7 @@ public static class AutoPro
         double sat2 = scene == SceneKind.Landscape && !sunset ? 0.06 : 0;
         if (stats.MeanSaturation > 0.50) { vib *= 0.3; sat2 = 0; }
         else if (stats.MeanSaturation < 0.12 && scene != SceneKind.Portrait) vib *= 1.2;
-        double clarity = scene switch { SceneKind.Landscape => 0.2, SceneKind.Portrait => 0.05, SceneKind.LowLight => 0.1, _ => 0.18 };
+        double clarity = scene switch { SceneKind.Landscape => 0.14, SceneKind.Portrait => 0.05, SceneKind.LowLight => 0.1, _ => 0.18 };
         if (vib > 0.08) notes.Add("Màu sinh động hơn");
 
         // ---- nhiễu, sương mù, HDR nhẹ (dùng bộ đọc cảnh có sẵn) ----

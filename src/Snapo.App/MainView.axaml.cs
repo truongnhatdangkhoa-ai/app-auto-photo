@@ -1109,7 +1109,8 @@ public partial class MainView : UserControl
             SidePanel.Height = double.NaN;
             SidePanel.BorderThickness = new Thickness(1, 0, 0, 0);
             HistPanel.IsVisible = true;
-            TitleText.IsVisible = true;
+            BrandBox.IsVisible = true;
+            SaveButton.IsVisible = true;
             ToolHintText.IsVisible = true;
         }
         else
@@ -1125,7 +1126,8 @@ public partial class MainView : UserControl
             SidePanel.Height = 310;
             SidePanel.BorderThickness = new Thickness(0, 1, 0, 0);
             HistPanel.IsVisible = false;
-            TitleText.IsVisible = false;
+            BrandBox.IsVisible = false;
+            SaveButton.IsVisible = false;   // điện thoại: dùng menu Tệp > Lưu ảnh để thanh menu đủ chỗ
             ToolHintText.IsVisible = false;
         }
         ClampPan();
