@@ -74,5 +74,6 @@ Giữ file `snapo.keystore` ở nơi an toàn: mất khóa thì không thể c�
 
 ### Phát hành bản mới
 
-Sửa `Version` (và tăng `VersionCode`) trong `Directory.Build.props`, cập nhật `docs/RELEASE_NOTES.md`, gộp vào `main`, rồi đẩy tag `v<Version>`.
-CI sẽ kiểm tra tag khớp với `Version` trước khi tạo Release.
+Sửa `Version` (và tăng `VersionCode`) trong `Directory.Build.props`, cập nhật `docs/RELEASE_NOTES.md`, rồi gộp vào `main`.
+CI tự build và tạo Release `v<Version>` kèm file Windows và Android (nếu bản đó chưa có Release). App đã cài sẽ tự cập nhật.
+Vẫn có thể tạo Release thủ công trên trang web GitHub hoặc đẩy tag `v<Version>`; CI sẽ kiểm tra tag khớp `Version`.
