@@ -14,7 +14,7 @@ public static class TextStamp
 
         using var typeface = PickTypeface(text);
         using var font = new SKFont(typeface, fontSize) { Edging = SKFontEdging.SubpixelAntialias };
-        float textWidth = font.MeasureText(text);
+        float textWidth = font.MeasureText(typeface.GetGlyphs(text));
         var metrics = font.Metrics;
         int pad = fontSize / 6;
         int w = (int)Math.Ceiling(textWidth) + pad * 2;
