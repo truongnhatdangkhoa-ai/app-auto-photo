@@ -1,3 +1,8 @@
+## Snapo Photo 1.2.0
+
+- **Tự cập nhật từ GitHub:** app báo khi có bản mới và cập nhật bằng một nút bấm. Windows tự thay file và mở lại; Android mở trình cài đặt.
+- APK Android giờ ký bằng khóa cố định nên các bản sau cài đè được. Riêng lần chuyển từ 1.1.0 sang bản này vẫn cần gỡ bản cũ rồi cài lại.
+
 ## Snapo Photo 1.1.0
 
 ### Mới
