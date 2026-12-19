@@ -1111,6 +1111,7 @@ public partial class MainView : UserControl
             HistPanel.IsVisible = true;
             BrandBox.IsVisible = true;
             SaveButton.IsVisible = true;
+            OpenButton.Content = "Mở ảnh";
             ToolHintText.IsVisible = true;
         }
         else
@@ -1127,6 +1128,7 @@ public partial class MainView : UserControl
             SidePanel.BorderThickness = new Thickness(0, 1, 0, 0);
             HistPanel.IsVisible = false;
             BrandBox.IsVisible = false;
+            OpenButton.Content = "Mở";
             SaveButton.IsVisible = false;   // điện thoại: dùng menu Tệp > Lưu ảnh để thanh menu đủ chỗ
             ToolHintText.IsVisible = false;
         }
