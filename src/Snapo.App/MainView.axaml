@@ -34,10 +34,10 @@
         <!-- Điều khiển phóng to -->
         <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" Padding="4" CornerRadius="10" Background="#E61a2029">
           <StackPanel Orientation="Horizontal" Spacing="2">
-            <Button x:Name="ZoomOutButton" Content="−" Width="38" Height="34" Padding="0" FontSize="18" ToolTip.Tip="Thu nhỏ" />
-            <Button x:Name="ZoomFitButton" Content="100%" MinWidth="62" Height="34" Padding="6,0" ToolTip.Tip="Vừa khung (bấm đúp vào ảnh cũng được)" />
-            <Button x:Name="ZoomInButton" Content="+" Width="38" Height="34" Padding="0" FontSize="18" ToolTip.Tip="Phóng to (lăn chuột, hoặc chụm hai ngón)" />
-            <Button x:Name="Zoom100Button" Content="1:1" Width="42" Height="34" Padding="0" ToolTip.Tip="Xem từng điểm ảnh thật" />
+            <Button x:Name="ZoomOutButton" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="−" Width="38" Height="34" Padding="0" FontSize="18" ToolTip.Tip="Thu nhỏ" />
+            <Button x:Name="ZoomFitButton" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="100%" MinWidth="62" Height="34" Padding="6,0" ToolTip.Tip="Vừa khung (bấm đúp vào ảnh cũng được)" />
+            <Button x:Name="ZoomInButton" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="+" Width="38" Height="34" Padding="0" FontSize="18" ToolTip.Tip="Phóng to (lăn chuột, hoặc chụm hai ngón)" />
+            <Button x:Name="Zoom100Button" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="1:1" Width="42" Height="34" Padding="0" ToolTip.Tip="Xem từng điểm ảnh thật" />
           </StackPanel>
         </Border>
         <Border x:Name="UpdatePanel" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12" Padding="14,12"
@@ -152,12 +152,12 @@
             </Grid>
             <TextBlock Text="Màu sắc" Classes="section" />
             <Grid ColumnDefinitions="140,*,52">
-              <TextBlock Text="Nhiệt độ màu (lạnh ↔ ấm)" VerticalAlignment="Center" />
+              <TextBlock Text="Nhiệt độ màu" VerticalAlignment="Center" />
               <Slider x:Name="TempSlider" Grid.Column="1" Minimum="-100" Maximum="100" Value="0" />
               <TextBlock x:Name="TempValue" Grid.Column="2" Text="0" TextAlignment="Right" VerticalAlignment="Center" Opacity="0.8" />
             </Grid>
             <Grid ColumnDefinitions="140,*,52">
-              <TextBlock Text="Sắc xanh lá ↔ hồng" VerticalAlignment="Center" />
+              <TextBlock Text="Sắc xanh ↔ hồng" VerticalAlignment="Center" />
               <Slider x:Name="TintSlider" Grid.Column="1" Minimum="-100" Maximum="100" Value="0" />
               <TextBlock x:Name="TintValue" Grid.Column="2" Text="0" TextAlignment="Right" VerticalAlignment="Center" Opacity="0.8" />
             </Grid>
@@ -173,7 +173,7 @@
             </Grid>
             <TextBlock Text="Chi tiết" Classes="section" />
             <Grid ColumnDefinitions="140,*,52">
-              <TextBlock Text="Độ đanh (clarity)" VerticalAlignment="Center" />
+              <TextBlock Text="Độ đanh" VerticalAlignment="Center" />
               <Slider x:Name="ClaritySlider" Grid.Column="1" Minimum="-100" Maximum="100" Value="0" />
               <TextBlock x:Name="ClarityValue" Grid.Column="2" Text="0" TextAlignment="Right" VerticalAlignment="Center" Opacity="0.8" />
             </Grid>
@@ -282,7 +282,7 @@
             </StackPanel>
           </ScrollViewer>
         </TabItem>
-        <TabItem Header="Xóa vật nhỏ">
+        <TabItem Header="Xóa vật">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="12" Margin="4,12,10,12">
             <TextBlock Text="Bật chế độ cọ rồi tô lên vật cần xóa (dây điện, người đi ngang, vết bẩn). Hợp với vật nhỏ trên nền khá đồng đều; vùng lớn sẽ bị nhòe." FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
