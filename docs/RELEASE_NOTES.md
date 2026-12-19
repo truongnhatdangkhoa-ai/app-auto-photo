@@ -1,3 +1,18 @@
+## Snapo Photo 1.1.0
+
+### Mới
+- **Chất lượng ảnh:** giảm nhiễu hạt (giữ nét), HDR nhẹ cân bằng vùng sáng / tối, làm mịn da chỉ ở vùng có màu da, và
+  nút "Tự động chỉnh nâng cao" để app tự đọc ảnh (nhiễu, thiếu sáng, ngược sáng, sương mù, có người) rồi chọn mức phù hợp.
+- **Công cụ:** tự căn thẳng ảnh nghiêng, cắt theo tỉ lệ (1:1, 4:5, 3:4, 16:9, 9:16) có chế độ cắt thông minh,
+  5 kiểu khung (viền trắng, viền đen, Polaroid), đóng dấu bằng chữ hoặc logo (chọn góc, cỡ, độ đậm).
+- **Xóa vật nhỏ:** tô cọ lên dây điện, người đi ngang, vết bẩn để xóa; có hoàn tác từng nét.
+- Công cụ mới cũng áp dụng khi xử lý cả thư mục (trừ cọ xóa vì mỗi ảnh một khác).
+
+### Giới hạn cần biết
+- Làm mịn da dựa trên màu da, chưa nhận diện khuôn mặt thật sự bằng AI nên có thể ảnh hưởng vùng có màu gần giống da.
+- Xóa vật nhỏ hợp với vật nhỏ trên nền khá đồng đều; vùng lớn hoặc nền nhiều chi tiết sẽ bị nhòe.
+- Tách nền và nhận diện cảnh bằng AI chưa có (cần mô hình AI tải kèm), sẽ làm ở bản sau.
+
 ## Snapo Photo 1.0.0
 
 Chỉnh ảnh tự động nhiều phong cách — không cần biết Photoshop.

@@ -105,4 +105,70 @@ public sealed class PixelImage
         });
         return dst;
     }
+
+    /// <summary>Đổi kích thước (thu nhỏ bằng trung bình vùng, phóng to bằng nội suy), có trọng số alpha để không viền đen.</summary>
+    public PixelImage Resized(int newWidth, int newHeight)
+    {
+        if (newWidth <= 0 || newHeight <= 0) throw new ArgumentOutOfRangeException(nameof(newWidth));
+        if (newWidth == Width && newHeight == Height) return this;
+        var dst = new PixelImage(newWidth, newHeight);
+        double sx = (double)Width / newWidth, sy = (double)Height / newHeight;
+        int w = Width, h = Height;
+        byte[] s = Rgba, d = dst.Rgba;
+        bool box = sx > 1.5 || sy > 1.5;
+
+        Parallel.For(0, newHeight, y =>
+        {
+            for (int x = 0; x < newWidth; x++)
+            {
+                double r = 0, g = 0, b = 0, a = 0, wsum = 0;
+                if (box)
+                {
+                    int x0 = (int)(x * sx), x1 = Math.Min(w, Math.Max(x0 + 1, (int)((x + 1) * sx)));
+                    int y0 = (int)(y * sy), y1 = Math.Min(h, Math.Max(y0 + 1, (int)((y + 1) * sy)));
+                    for (int yy = y0; yy < y1; yy++)
+                        for (int xx = x0; xx < x1; xx++)
+                        {
+                            int i = (yy * w + xx) * 4;
+                            double al = s[i + 3];
+                            r += s[i] * al; g += s[i + 1] * al; b += s[i + 2] * al; a += al; wsum += 1;
+                        }
+                }
+                else
+                {
+                    double fx = (x + 0.5) * sx - 0.5, fy = (y + 0.5) * sy - 0.5;
+                    int x0 = (int)Math.Floor(fx), y0 = (int)Math.Floor(fy);
+                    double tx = fx - x0, ty = fy - y0;
+                    for (int j = 0; j < 4; j++)
+                    {
+                        int xx = Math.Clamp(x0 + (j & 1), 0, w - 1), yy = Math.Clamp(y0 + (j >> 1), 0, h - 1);
+                        double wt = ((j & 1) == 0 ? 1 - tx : tx) * ((j >> 1) == 0 ? 1 - ty : ty);
+                        int i = (yy * w + xx) * 4;
+                        double al = s[i + 3] * wt;
+                        r += s[i] * al; g += s[i + 1] * al; b += s[i + 2] * al; a += al; wsum += wt;
+                    }
+                }
+                int o = (y * newWidth + x) * 4;
+                if (a > 0)
+                {
+                    d[o] = (byte)Math.Clamp(r / a + 0.5, 0, 255);
+                    d[o + 1] = (byte)Math.Clamp(g / a + 0.5, 0, 255);
+                    d[o + 2] = (byte)Math.Clamp(b / a + 0.5, 0, 255);
+                }
+                d[o + 3] = (byte)Math.Clamp(a / Math.Max(wsum, 1e-9) + 0.5, 0, 255);
+            }
+        });
+        return dst;
+    }
+
+    /// <summary>Cắt một vùng chữ nhật (toạ độ được kẹp vào trong ảnh).</summary>
+    public PixelImage Crop(int x, int y, int cropWidth, int cropHeight)
+    {
+        x = Math.Clamp(x, 0, Width - 1); y = Math.Clamp(y, 0, Height - 1);
+        cropWidth = Math.Clamp(cropWidth, 1, Width - x); cropHeight = Math.Clamp(cropHeight, 1, Height - y);
+        var dst = new PixelImage(cropWidth, cropHeight);
+        for (int row = 0; row < cropHeight; row++)
+            Buffer.BlockCopy(Rgba, ((y + row) * Width + x) * 4, dst.Rgba, row * cropWidth * 4, cropWidth * 4);
+        return dst;
+    }
 }

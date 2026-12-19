@@ -63,6 +63,12 @@ foreach (var fmt in new[] { OutputFormat.Jpeg, OutputFormat.Png })
     diff /= scene.Rgba.Length / 4 * 2.0;
     Check(fmt == OutputFormat.Png ? diff < 0.01 : diff < 6, $"{fmt}: màu sau khi đọc lại khớp (lệch {diff:F2})");
 }
+var stampImg = TextStamp.Render("Đà Lạt 2026 - Snapo");
+int opaque = 0, whitish = 0;
+for (int i = 0; i < stampImg.Rgba.Length; i += 4) { if (stampImg.Rgba[i + 3] > 200) { opaque++; if (stampImg.Rgba[i] > 200 && stampImg.Rgba[i + 1] > 200) whitish++; } }
+Check(stampImg.Width > 100 && stampImg.Height > 40 && opaque > 500 && whitish > 200, $"vẽ chữ đóng dấu có dấu tiếng Việt ({stampImg.Width}x{stampImg.Height}, {opaque} điểm đặc)");
+var stamped = Pipeline.Run(scene, Looks.Auto, null, null, new ToolOptions { Watermark = stampImg, Frame = FrameStyle.Polaroid, CropAspect = 1.0 });
+Check(stamped.Width > 100 && stamped.Height > stamped.Width - 50, "chuỗi xử lý với chữ đóng dấu + khung + cắt");
 Check(ImageCodec.IsSupported("IMG_0001.JPG") && !ImageCodec.IsSupported("note.txt"), "nhận đúng đuôi file ảnh");
 
 // Mô phỏng đúng luồng của xử lý hàng loạt: đọc JPEG -> xử lý -> ghi JPEG, với mọi phong cách + tính năng nâng cao
@@ -112,6 +118,20 @@ try
     view.SetAdvancedOpen(true);
     Pump(1500);
     Shot(win, "03-desktop-nang-cao");
+
+    view.SetAdvancedOpen(false);
+    view.SetToolsOpen(true);
+    view.SetToolsForTest(cropIndex: 1, frameIndex: 4, watermark: "Đà Lạt 2026", straighten: true, autoEnhance: true);
+    Pump(2500);
+    Shot(win, "05-desktop-cong-cu");
+
+    view.SetToolsOpen(false);
+    view.SetEraseOpen(true);
+    view.SetToolsForTest(cropIndex: 0, frameIndex: 0, watermark: "", straighten: false, autoEnhance: false);
+    view.SetBrushForTest(true);
+    view.AddStrokeForTest(0.30, 0.40, 0.55, 0.45, 0.02);
+    Pump(2500);
+    Shot(win, "06-desktop-xoa-vat-nho");
     win.Close();
 
     var phoneView = new MainView();
