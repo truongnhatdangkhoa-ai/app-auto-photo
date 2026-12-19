@@ -2,7 +2,10 @@
 
 Chỉnh ảnh tự động nhiều phong cách — không cần biết Photoshop.
 
-**Cách dùng:** tải `SnapoPhoto-win-x64.zip`, giải nén rồi chạy `SnapoPhoto.exe` (không cần cài thêm gì).
+### Cài đặt
+- **Windows:** tải `SnapoPhoto-win-x64.zip`, giải nén rồi chạy `SnapoPhoto.exe` (không cần cài thêm gì).
+- **Android:** tải `SnapoPhoto-android.apk`, mở file trên điện thoại và cho phép "cài ứng dụng từ nguồn này".
+  Mỗi bản APK được ký bằng khóa riêng của lần build đó, nên khi cập nhật hãy gỡ bản cũ trước.
 
 ### Tính năng
 - 10 phong cách: Tự động, Tươi sáng, Phong cảnh, Hoàng hôn, Điện ảnh, Film cổ điển, Đen trắng, Chân dung mịn, Đồ ăn, Mát biển
