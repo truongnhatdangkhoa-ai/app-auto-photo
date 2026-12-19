@@ -5,6 +5,26 @@ using Snapo.Core;
 //   dotnet run --project tests/Snapo.Core.SelfTest                       -> chạy toàn bộ kiểm tra
 //   dotnet run --project tests/Snapo.Core.SelfTest -- process in.rgba W H look intensity out.rgba [dehaze] [sky:none|enhance|replace] [ref.rgba RW RH]
 if (args.Length > 0 && args[0] == "process") return RawTool.Run(args);
+if (args.Length > 0 && args[0] == "inpaint")
+{
+    // inpaint in.rgba W H out.rgba x0 y0 x1 y1 [ellipse]: xóa một hình chữ nhật / elip bằng PatchInpaint
+    int iw = int.Parse(args[2]), ih = int.Parse(args[3]);
+    var isrc = new PixelImage(iw, ih, File.ReadAllBytes(args[1]));
+    int ax0 = int.Parse(args[5]), ay0 = int.Parse(args[6]), ax1 = int.Parse(args[7]), ay1 = int.Parse(args[8]);
+    bool ell = args.Length > 9;
+    var im = new byte[iw * ih];
+    for (int y = ay0; y <= ay1; y++) for (int x = ax0; x <= ax1; x++)
+    {
+        if (ell) { double ex = (x - (ax0 + ax1) / 2.0) / ((ax1 - ax0) / 2.0), ey = (y - (ay0 + ay1) / 2.0) / ((ay1 - ay0) / 2.0); if (ex * ex + ey * ey > 1) continue; }
+        im[y * iw + x] = 255;
+    }
+    var swp = Stopwatch.StartNew();
+    var outp = PatchInpaint.Remove(isrc, im);
+    Console.WriteLine($"PatchInpaint {iw}x{ih}: {swp.ElapsedMilliseconds} ms");
+    File.WriteAllBytes(args[4], outp.Rgba);
+    File.WriteAllBytes(args[4] + ".simple", Inpaint.Remove(isrc, im).Rgba);
+    return 0;
+}
 if (args.Length > 0 && args[0] == "autopro")
 {
     // autopro in.rgba W H out.rgba [strength]: chạy chế độ tự động chuyên nghiệp, in ra các việc đã làm
@@ -488,6 +508,58 @@ static class SelfTests
             var apHalf = AutoPro.Plan(apDark).Scaled(0.5); var apFull = AutoPro.Plan(apDark);
             Check(Math.Abs(apHalf.Grade.Exposure - apFull.Grade.Exposure * 0.5) < 1e-9, "tự động: kéo thanh mức giảm đúng tỉ lệ");
             Check(AutoPro.Plan(Landscape(320, 200)).Notes.Count > 0, "tự động: có ghi chú các việc đã làm");
+        }
+
+
+        Console.WriteLine("Xóa người / vật lớn (PatchInpaint)");
+        {
+            // nền có hoa văn: các vạch chéo màu + nhiễu nhẹ
+            var tex = new PixelImage(360, 260); var trnd = new Random(3);
+            for (int y = 0; y < 260; y++) for (int x = 0; x < 360; x++)
+            {
+                int i = (y * 360 + x) * 4; double v = Math.Sin((x + y) * 0.45) * 0.5 + 0.5;
+                tex.Rgba[i] = (byte)(60 + 140 * v + trnd.Next(-4, 5)); tex.Rgba[i + 1] = (byte)(120 + 60 * v + trnd.Next(-4, 5)); tex.Rgba[i + 2] = (byte)(40 + 30 * v + trnd.Next(-4, 5)); tex.Rgba[i + 3] = 255;
+            }
+            var hole = new byte[360 * 260];
+            for (int y = 80; y < 190; y++) for (int x = 130; x < 220; x++) hole[y * 360 + x] = 255;
+            var withObj = tex.Clone();
+            for (int y = 80; y < 190; y++) for (int x = 130; x < 220; x++) { int i = (y * 360 + x) * 4; withObj.Rgba[i] = 250; withObj.Rgba[i + 1] = 20; withObj.Rgba[i + 2] = 20; }
+            var swp = Stopwatch.StartNew();
+            var patched = PatchInpaint.Remove(withObj, hole);
+            long ms = swp.ElapsedMilliseconds;
+            var simple = Inpaint.Remove(withObj, hole);
+            double Mae(PixelImage a, PixelImage b) { double t = 0; int n = 0; for (int y = 85; y < 185; y++) for (int x = 135; x < 215; x++) { int i = (y * 360 + x) * 4; t += Math.Abs(a.Rgba[i] - b.Rgba[i]) + Math.Abs(a.Rgba[i + 1] - b.Rgba[i + 1]); n += 2; } return t / n; }
+            double mp = Mae(patched, tex), ms2 = Mae(simple, tex);
+            Check(mp < ms2 * 0.8, "PatchInpaint: tái tạo hoa văn tốt hơn cách tô mờ", $"patch={mp:F1} mờ={ms2:F1}");
+            Check(patched.Rgba[(135 * 360 + 175) * 4] < 240 || patched.Rgba[(135 * 360 + 175) * 4 + 1] > 60, "PatchInpaint: vật bị xóa không còn màu đỏ chói");
+            bool outsideSame = true;
+            for (int y = 0; y < 260 && outsideSame; y++) for (int x = 0; x < 360; x++)
+                if ((x < 100 || x > 250 || y < 50 || y > 220) && !(patched.Rgba[(y * 360 + x) * 4] == withObj.Rgba[(y * 360 + x) * 4])) { outsideSame = false; break; }
+            Check(outsideSame, "PatchInpaint: vùng xa chỗ xóa giữ nguyên từng điểm ảnh");
+            Check(ms < 15000, "PatchInpaint: thời gian chấp nhận được", $"{ms} ms");
+            var corner = new byte[360 * 260]; for (int y = 0; y < 60; y++) for (int x = 0; x < 70; x++) corner[y * 360 + x] = 255;
+            Check(PatchInpaint.Remove(withObj, corner).Width == 360, "PatchInpaint: vùng xóa sát góc ảnh không lỗi");
+            Check(ReferenceEquals(PatchInpaint.Remove(withObj, new byte[360 * 260]), withObj), "PatchInpaint: mặt nạ rỗng thì không đổi");
+            var tiny = new PixelImage(20, 20); var tm = new byte[400]; for (int i = 100; i < 200; i++) tm[i] = 255;
+            Check(PatchInpaint.Remove(tiny, tm).Width == 20, "PatchInpaint: ảnh quá nhỏ vẫn chạy (dùng cách tô đơn giản)");
+            var allHole = new byte[360 * 260]; Array.Fill(allHole, (byte)255);
+            Check(PatchInpaint.Remove(withObj, allHole).Width == 360, "PatchInpaint: xóa toàn bộ ảnh không sập");
+        }
+
+
+        Console.WriteLine("Chọn vùng (người)");
+        {
+            int rw = 60, rh = 40; var rm = new byte[rw * rh];
+            for (int y = 5; y < 20; y++) for (int x = 5; x < 20; x++) rm[y * rw + x] = 255;          // vùng 1
+            for (int y = 10; y < 35; y++) for (int x = 35; x < 55; x++) rm[y * rw + x] = 255;        // vùng 2 (lớn hơn)
+            rm[38 * rw + 2] = 255;                                                                     // chấm nhiễu
+            var lab = Regions.Label(rm, rw, rh, 20, out int cnt);
+            Check(cnt == 2 && lab[38 * rw + 2] == 0, "vùng: tách 2 vùng, bỏ chấm nhiễu", $"đếm={cnt}");
+            int l1 = Regions.FindAt(lab, rw, rh, 10, 10, 5), l2 = Regions.FindAt(lab, rw, rh, 40, 20, 5);
+            Check(l1 != 0 && l2 != 0 && l1 != l2, "vùng: bấm vào từng vùng trả đúng nhãn");
+            Check(Regions.FindAt(lab, rw, rh, 22, 12, 6) == l1 && Regions.FindAt(lab, rw, rh, 28, 30, 3) == 0, "vùng: bấm gần thì chọn vùng gần nhất, xa thì không chọn");
+            var sel = Regions.Extract(lab, new HashSet<int> { l2 });
+            Check(sel[20 * rw + 40] == 255 && sel[10 * rw + 10] == 0, "vùng: trích đúng vùng đã chọn");
         }
 
         Console.WriteLine("Hiệu năng (ảnh 12 MP)");
