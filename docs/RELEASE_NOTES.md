@@ -1,3 +1,7 @@
+## Snapo Photo 1.2.1
+
+- Sửa lỗi quy trình build khiến bản 1.2.0 không có file APK Android. Nội dung ứng dụng giống 1.2.0.
+
 ## Snapo Photo 1.2.0
 
 - **Tự cập nhật từ GitHub:** app báo khi có bản mới và cập nhật bằng một nút bấm. Windows tự thay file và mở lại; Android mở trình cài đặt.
