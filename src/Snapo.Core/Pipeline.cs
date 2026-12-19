@@ -11,6 +11,14 @@ public sealed class AdvancedOptions
     public double LocalTone { get; init; }
     /// <summary>Làm mịn da chỉ ở vùng có màu da (0..1).</summary>
     public double SkinSmooth { get; init; }
+    /// <summary>Xóa mụn, nốt nhỏ trên da (0..1).</summary>
+    public double Blemish { get; init; }
+    /// <summary>Tăng độ nét (0..1).</summary>
+    public double Sharpen { get; init; }
+    /// <summary>Ánh sáng studio tập trung vào chủ thể (0..1).</summary>
+    public double Studio { get; init; }
+    /// <summary>Chỉnh màu chuyên nghiệp (phơi sáng, tương phản, nhiệt độ màu...).</summary>
+    public GradeOptions? Grade { get; init; }
     /// <summary>App tự đọc ảnh rồi chọn mức giảm nhiễu / HDR / khử sương / làm mịn da (lấy mức cao hơn giữa tự động và thủ công).</summary>
     public bool AutoEnhance { get; init; }
     public SkyMode Sky { get; init; } = SkyMode.None;
@@ -20,7 +28,8 @@ public sealed class AdvancedOptions
     public StyleProfile? Style { get; init; }
     public double StyleStrength { get; init; } = 0.7;
 
-    public bool IsEmpty => Dehaze <= 0 && Denoise <= 0 && LocalTone <= 0 && SkinSmooth <= 0 && !AutoEnhance
+    public bool IsEmpty => Dehaze <= 0 && Denoise <= 0 && LocalTone <= 0 && SkinSmooth <= 0 && Blemish <= 0 && Sharpen <= 0 && Studio <= 0
+                           && (Grade == null || Grade.IsNeutral) && !AutoEnhance
                            && Sky == SkyMode.None && Style == null;
 }
 
@@ -80,12 +89,18 @@ public static class Pipeline
         }
 
         var result = PhotoProcessor.Apply(img, look, options);
+        double blemish = advanced?.Blemish ?? 0;
+        if (blemish > 0) result = Blemish.Apply(result, blemish);
         if (skin > 0) result = SkinSmooth.Apply(result, skin * Math.Clamp(options?.Intensity ?? 1.0, 0, 1));
         if (advanced?.Style != null)
         {
             double k = advanced.StyleStrength * Math.Clamp(options?.Intensity ?? 1.0, 0, 1);
             result = StyleTransfer.Apply(result, advanced.Style, k);
         }
+
+        if (advanced?.Grade != null && !advanced.Grade.IsNeutral) result = ColorGrade.Apply(result, advanced.Grade);
+        if ((advanced?.Studio ?? 0) > 0) result = StudioLight.Apply(result, advanced!.Studio);
+        if ((advanced?.Sharpen ?? 0) > 0) result = Sharpen.Apply(result, advanced!.Sharpen);
 
         if (tools != null)
         {

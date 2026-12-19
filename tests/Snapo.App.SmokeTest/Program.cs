@@ -119,6 +119,12 @@ try
     Pump(1500);
     Shot(win, "03-desktop-nang-cao");
 
+    view.SetColorTabOpen(true);
+    view.SetGradeForTest(exposure: 15, temperature: 35, clarity: 40, saturation: 20);
+    Pump(1800);
+    Shot(win, "07-desktop-mau-sac");
+    view.SetGradeForTest(0, 0, 0, 0);
+
     view.SetAdvancedOpen(false);
     view.SetToolsOpen(true);
     view.SetToolsForTest(cropIndex: 1, frameIndex: 4, watermark: "Đà Lạt 2026", straighten: true, autoEnhance: true);
@@ -128,6 +134,11 @@ try
     view.SetToolsOpen(false);
     view.SetEraseOpen(true);
     view.SetToolsForTest(cropIndex: 0, frameIndex: 0, watermark: "", straighten: false, autoEnhance: false);
+    view.SetBrushForTest(false);
+    view.SetZoomForTest(3.0, 0.4, 0.45);
+    Pump(2500);
+    Shot(win, "08-desktop-phong-to");
+    view.SetZoomForTest(1.0);
     view.SetBrushForTest(true);
     view.AddStrokeForTest(0.30, 0.40, 0.55, 0.45, 0.02);
     Pump(2500);
