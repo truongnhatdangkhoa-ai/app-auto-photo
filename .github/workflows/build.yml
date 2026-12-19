@@ -166,5 +166,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la dist
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Snapo Photo $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
+          # Nếu bạn đã tạo Release trên trang web GitHub (kèm tag) thì chỉ đính kèm file; chưa có thì tạo mới.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "Snapo Photo $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
+          fi
