@@ -22,6 +22,46 @@ jobs:
       - name: Chạy kiểm tra tự động
         run: dotnet run --project tests/Snapo.Core.SelfTest -c Release
 
+  android:
+    name: Build app Android (APK)
+    needs: core-tests
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Cài workload Android
+        run: dotnet workload install android
+      - name: Build APK (ký bằng khóa tạm sinh ngay trong lần build này)
+        shell: bash
+        run: |
+          set -o pipefail
+          KS="$RUNNER_TEMP/snapo-ci.keystore"
+          PW="$(openssl rand -hex 16)"
+          echo "::add-mask::$PW"
+          keytool -genkeypair -keystore "$KS" -alias snapo -storepass "$PW" -keypass "$PW" \
+            -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Snapo Photo CI" >/dev/null 2>&1
+          dotnet publish src/Snapo.Android -c Release -f net8.0-android34.0 \
+            -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$KS" \
+            -p:AndroidSigningStorePass="$PW" -p:AndroidSigningKeyAlias=snapo -p:AndroidSigningKeyPass="$PW" \
+            -p:AndroidSdkDirectory="${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -p:AcceptAndroidSDKLicenses=true \
+            -p:InstallAndroidDependencies=true -o apk-out 2>&1 | tee android.log || {
+            grep -E "error " android.log | sort -u | head -30 | while IFS= read -r l; do echo "::error::${l:0:450}"; done
+            exit 1
+          }
+          ls -la apk-out
+          cp apk-out/*-Signed.apk SnapoPhoto-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnapoPhoto-android
+          path: SnapoPhoto-android.apk
+
   windows:
     name: Build và đóng gói Windows
     needs: core-tests
