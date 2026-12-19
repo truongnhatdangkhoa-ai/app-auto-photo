@@ -17,6 +17,8 @@ public sealed class AdvancedOptions
     public double Sharpen { get; init; }
     /// <summary>Ánh sáng studio tập trung vào chủ thể (0..1).</summary>
     public double Studio { get; init; }
+    /// <summary>Thay nền / làm mờ phông (cần mặt nạ chủ thể từ mô hình AI). Chạy đầu tiên.</summary>
+    public BackgroundOptions? Background { get; init; }
     /// <summary>Chỉnh màu chuyên nghiệp (phơi sáng, tương phản, nhiệt độ màu...).</summary>
     public GradeOptions? Grade { get; init; }
     /// <summary>App tự đọc ảnh rồi chọn mức giảm nhiễu / HDR / khử sương / làm mịn da (lấy mức cao hơn giữa tự động và thủ công).</summary>
@@ -29,7 +31,7 @@ public sealed class AdvancedOptions
     public double StyleStrength { get; init; } = 0.7;
 
     public bool IsEmpty => Dehaze <= 0 && Denoise <= 0 && LocalTone <= 0 && SkinSmooth <= 0 && Blemish <= 0 && Sharpen <= 0 && Studio <= 0
-                           && (Grade == null || Grade.IsNeutral) && !AutoEnhance
+                           && (Grade == null || Grade.IsNeutral) && (Background == null || !Background.IsActive) && !AutoEnhance
                            && Sky == SkyMode.None && Style == null;
 }
 
@@ -62,6 +64,7 @@ public static class Pipeline
     {
         var img = src;
 
+        if (advanced?.Background is { IsActive: true } bg) img = Snapo.Core.Background.Apply(img, bg);
         if (!MaskOps.IsEmpty(removalMask)) img = Inpaint.Remove(img, removalMask!);
 
         if (tools != null)

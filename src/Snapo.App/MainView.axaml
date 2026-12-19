@@ -300,6 +300,45 @@
             </StackPanel>
           </ScrollViewer>
         </TabItem>
+        <TabItem Header="Đổi nền">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" Margin="4,12,10,12">
+            <TextBlock Text="App dùng mô hình AI chạy ngay trên máy để tách người / vật chính khỏi nền, rồi bạn làm mờ phông hoặc thay nền mới. Ảnh không bị gửi đi đâu. Lần đầu cần tải mô hình khoảng 44 MB." FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+            <Button x:Name="BgDetectButton" Content="Tách chủ thể khỏi nền" Classes="primary" Padding="14,9" IsEnabled="False" />
+            <ProgressBar x:Name="BgProgress" Minimum="0" Maximum="1" Value="0" IsVisible="False" />
+            <TextBlock x:Name="BgStatus" Text="Mở một ảnh trước." FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="140,*">
+              <TextBlock Text="Nền mới" VerticalAlignment="Center" />
+              <ComboBox x:Name="BgModeCombo" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch" IsEnabled="False">
+                <ComboBoxItem Content="Giữ nguyên" />
+                <ComboBoxItem Content="Làm mờ phông" />
+                <ComboBoxItem Content="Trắng" />
+                <ComboBoxItem Content="Xám studio" />
+                <ComboBoxItem Content="Đen" />
+                <ComboBoxItem Content="Xanh ảnh thẻ" />
+                <ComboBoxItem Content="Hoàng hôn (chuyển sắc)" />
+                <ComboBoxItem Content="Trời xanh (chuyển sắc)" />
+                <ComboBoxItem Content="Ảnh nền của bạn" />
+              </ComboBox>
+            </Grid>
+            <WrapPanel>
+              <Button x:Name="BgImageButton" Content="Chọn ảnh nền" Margin="0,0,8,6" Padding="12,6" IsEnabled="False" />
+            </WrapPanel>
+            <TextBlock x:Name="BgImageName" Text="Chưa chọn ảnh nền (dùng cho mục “Ảnh nền của bạn”)" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="140,*,52">
+              <TextBlock Text="Độ mờ phông" VerticalAlignment="Center" />
+              <Slider x:Name="BgBlurSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="60" />
+              <TextBlock x:Name="BgBlurValue" Grid.Column="2" Text="60%" TextAlignment="Right" VerticalAlignment="Center" Opacity="0.8" />
+            </Grid>
+            <Grid ColumnDefinitions="140,*,52">
+              <TextBlock Text="Độ mềm viền" VerticalAlignment="Center" />
+              <Slider x:Name="BgSoftSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="30" />
+              <TextBlock x:Name="BgSoftValue" Grid.Column="2" Text="30%" TextAlignment="Right" VerticalAlignment="Center" Opacity="0.8" />
+            </Grid>
+            <TextBlock Text="Lưu ý: đổi nền áp dụng cho ảnh đang mở, chưa dùng cho xử lý hàng loạt." FontSize="12" Opacity="0.55" TextWrapping="Wrap" />
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
         </TabControl>
 
         <StackPanel Grid.Row="2" Spacing="6" Margin="0,6,6,0">

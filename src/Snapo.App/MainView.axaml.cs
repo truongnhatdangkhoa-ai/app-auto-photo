@@ -32,6 +32,9 @@ public partial class MainView : UserControl
 
     StyleProfile? _style;
     PixelImage? _logo;
+    AlphaMatte? _matte;
+    PixelImage? _bgImage;
+    bool _detecting;
     string? _stampText;
     PixelImage? _stampImage;
     readonly List<BrushStroke> _strokes = new();
@@ -104,6 +107,11 @@ public partial class MainView : UserControl
         WatermarkPosCombo.SelectionChanged += (_, _) => ScheduleRender();
         WatermarkText.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) ScheduleRender(); };
         LogoButton.Click += async (_, _) => await PickLogoAsync();
+        BgDetectButton.Click += async (_, _) => await DetectSubjectAsync();
+        BgImageButton.Click += async (_, _) => await PickBackgroundAsync();
+        BgModeCombo.SelectionChanged += (_, _) => { BgImageButton.IsEnabled = _matte != null && BgModeCombo.SelectedIndex == 8; ScheduleRender(); };
+        HookSlider(BgBlurSlider, BgBlurValue, "%", () => _matte != null && BgModeCombo.SelectedIndex == 1);
+        HookSlider(BgSoftSlider, BgSoftValue, "%", () => _matte != null && BgModeCombo.SelectedIndex > 0);
         LogoClearButton.Click += (_, _) => ClearLogo();
         BrushToggle.IsCheckedChanged += (_, _) => SetBrushMode(BrushToggle.IsChecked == true);
         BrushUndoButton.Click += (_, _) => UndoStroke();
@@ -155,8 +163,9 @@ public partial class MainView : UserControl
         AutoCorrect = AutoCheck.IsChecked == true,
     };
 
-    AdvancedOptions CurrentAdvanced() => new()
+    AdvancedOptions CurrentAdvanced(bool forBatch = false) => new()
     {
+        Background = forBatch ? null : CurrentBackground(),
         Dehaze = DehazeSlider.Value / 100.0,
         Denoise = DenoiseSlider.Value / 100.0,
         LocalTone = LocalToneSlider.Value / 100.0,
@@ -282,6 +291,7 @@ public partial class MainView : UserControl
     public async Task LoadImageAsync(PixelImage img, string fileName)
     {
         _full = img;
+        ResetBackground();
         if (_strokes.Count > 0) { _strokes.Clear(); BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = false; }
         _previewSide = PreviewSide;
         ResetZoom();
@@ -501,7 +511,7 @@ public partial class MainView : UserControl
         var files = _batchFiles.ToList();
         var look = SelectedLook;
         var opts = CurrentOptions();
-        var adv = CurrentAdvanced();
+        var adv = CurrentAdvanced(forBatch: true);
         var tools = CurrentTools();
 
         BatchPanel.IsVisible = true;
@@ -635,6 +645,133 @@ public partial class MainView : UserControl
         LogoClearButton.IsEnabled = false;
         ScheduleRender();
     }
+
+
+    // ---------- Đổi nền / làm mờ phông ----------
+
+    BackgroundOptions? CurrentBackground()
+    {
+        if (_matte == null) return null;
+        var mode = BgModeCombo.SelectedIndex switch
+        {
+            1 => BackgroundMode.Blur,
+            2 or 3 or 4 or 5 => BackgroundMode.Color,
+            6 or 7 => BackgroundMode.Gradient,
+            8 => BackgroundMode.Image,
+            _ => BackgroundMode.None,
+        };
+        if (mode == BackgroundMode.None) return null;
+        Rgb c = BgModeCombo.SelectedIndex switch
+        {
+            2 => new Rgb(255, 255, 255),
+            3 => new Rgb(190, 192, 196),
+            4 => new Rgb(12, 12, 14),
+            5 => new Rgb(58, 120, 214),
+            6 => new Rgb(255, 150, 70),
+            7 => new Rgb(70, 140, 235),
+            _ => new Rgb(255, 255, 255),
+        };
+        Rgb c2 = BgModeCombo.SelectedIndex switch
+        {
+            6 => new Rgb(120, 50, 130),
+            7 => new Rgb(200, 228, 255),
+            _ => c,
+        };
+        return new BackgroundOptions
+        {
+            Matte = _matte, Mode = mode, Color = c, Color2 = c2, Image = _bgImage,
+            Blur = BgBlurSlider.Value / 100.0, Softness = BgSoftSlider.Value / 100.0,
+        };
+    }
+
+    void ResetBackground()
+    {
+        _matte = null;
+        BgModeCombo.IsEnabled = BgImageButton.IsEnabled = false;
+        if (BgModeCombo.SelectedIndex != 0) BgModeCombo.SelectedIndex = 0;
+        BgDetectButton.IsEnabled = !_detecting;
+        BgStatus.Text = "Bấm “Tách chủ thể khỏi nền” để bắt đầu.";
+    }
+
+    async Task DetectSubjectAsync()
+    {
+        var full = _full;
+        if (full == null || _detecting) return;
+        _detecting = true;
+        BgDetectButton.IsEnabled = false;
+        BgProgress.Value = 0;
+        try
+        {
+            if (!MattingService.IsModelReady)
+            {
+                BgProgress.IsVisible = true;
+                BgStatus.Text = "Đang tải mô hình AI lần đầu (khoảng 44 MB), cần có mạng...";
+                var progress = new Progress<double>(p =>
+                {
+                    BgProgress.Value = p;
+                    BgStatus.Text = $"Đang tải mô hình AI: {(int)(p * 100)}%";
+                });
+                await MattingService.EnsureModelAsync(progress, CancellationToken.None);
+            }
+            BgProgress.IsVisible = true;
+            BgProgress.IsIndeterminate = true;
+            BgStatus.Text = "Đang tách chủ thể...";
+            var small = full.Downscale(1024);
+            var matte = await Task.Run(() => MattingService.Segment(small));
+            if (!ReferenceEquals(full, _full)) return;   // người dùng đã mở ảnh khác
+            _matte = matte;
+            BgModeCombo.IsEnabled = true;
+            if (BgModeCombo.SelectedIndex == 0) BgModeCombo.SelectedIndex = 1;   // cho thấy hiệu quả ngay: làm mờ phông
+            else ScheduleRender();
+            BgStatus.Text = "Đã tách xong. Chọn nền mới ở bên dưới; dùng thanh “Độ mềm viền” nếu viền chưa đẹp.";
+        }
+        catch (Exception ex)
+        {
+            BgStatus.Text = "Không tách được: " + ex.Message;
+        }
+        finally
+        {
+            _detecting = false;
+            BgProgress.IsIndeterminate = false;
+            BgProgress.IsVisible = false;
+            BgDetectButton.IsEnabled = _full != null;
+        }
+    }
+
+    async Task PickBackgroundAsync()
+    {
+        var sp = Storage;
+        if (sp == null) return;
+        var files = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Chọn ảnh làm nền",
+            AllowMultiple = false,
+            FileTypeFilter = new[] { FilePickerFileTypes.ImageAll },
+        });
+        if (files.Count == 0) return;
+        try
+        {
+            await using var stream = await files[0].OpenReadAsync();
+            _bgImage = await Task.Run(() => ImageCodec.Load(stream).Downscale(4000));
+            BgImageName.Text = "Ảnh nền: " + files[0].Name;
+            BgImageName.Opacity = 1;
+            ScheduleRender();
+        }
+        catch (Exception ex)
+        {
+            BgStatus.Text = "Không đọc được ảnh nền: " + ex.Message;
+        }
+    }
+
+    /// <summary>Đặt mặt nạ và kiểu nền có sẵn (dùng cho kiểm tra tự động, không cần tải mô hình).</summary>
+    public void SetBackgroundForTest(AlphaMatte matte, int modeIndex)
+    {
+        _matte = matte;
+        BgModeCombo.IsEnabled = true;
+        BgModeCombo.SelectedIndex = modeIndex;
+    }
+
+    public void SetBackgroundTabOpen(bool open) => MainTabs.SelectedIndex = open ? 5 : 0;
 
     // ---------- Cọ xóa vật nhỏ ----------
 
