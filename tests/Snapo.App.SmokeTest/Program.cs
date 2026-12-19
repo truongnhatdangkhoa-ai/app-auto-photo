@@ -132,6 +132,15 @@ try
     Shot(win, "05-desktop-cong-cu");
 
     view.SetToolsOpen(false);
+    view.SetToolsForTest(cropIndex: 0, frameIndex: 0, watermark: "", straighten: false, autoEnhance: false);
+    var oval = new byte[64 * 64];
+    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { double dx = (x - 32) / 14.0, dy = (y - 34) / 20.0; oval[y * 64 + x] = (byte)(dx * dx + dy * dy < 1 ? 255 : 0); }
+    view.SetBackgroundTabOpen(true);
+    view.SetBackgroundForTest(new AlphaMatte(64, 64, oval), 1);
+    Pump(2500);
+    Shot(win, "09-desktop-doi-nen");
+    view.SetBackgroundForTest(new AlphaMatte(64, 64, oval), 0);
+    view.SetBackgroundTabOpen(false);
     view.SetEraseOpen(true);
     view.SetToolsForTest(cropIndex: 0, frameIndex: 0, watermark: "", straighten: false, autoEnhance: false);
     view.SetBrushForTest(false);
@@ -159,6 +168,41 @@ catch (Exception ex)
 {
     Console.WriteLine("  FAIL giao diện ném lỗi: " + ex);
     failures++;
+}
+
+// Mô hình tách nền thật: tải về (cần mạng) rồi chạy thử trên ảnh nhân tạo.
+{
+    MattingService.ModelPath = Path.Combine(Path.GetTempPath(), "snapo-test-models", "silueta.onnx");
+    bool downloaded = false;
+    try
+    {
+        var t = MattingService.EnsureModelAsync(null, CancellationToken.None);
+        PumpUntil(t, 300000);
+        downloaded = t.IsCompletedSuccessfully && MattingService.IsModelReady;
+        if (!downloaded) Console.WriteLine("  CẢNH BÁO không tải được mô hình (bỏ qua kiểm tra mô hình thật): " + t.Exception?.GetBaseException().Message);
+    }
+    catch (Exception ex) { Console.WriteLine("  CẢNH BÁO không tải được mô hình: " + ex.Message); }
+    if (downloaded)
+    {
+        try
+        {
+            var person = new PixelImage(320, 320);
+            for (int y = 0; y < 320; y++) for (int x = 0; x < 320; x++)
+            {
+                double dx = (x - 160) / 70.0, dy = (y - 170) / 130.0; bool inside = dx * dx + dy * dy < 1; int i = (y * 320 + x) * 4;
+                person.Rgba[i] = (byte)(inside ? 220 : 40); person.Rgba[i + 1] = (byte)(inside ? 170 : 90); person.Rgba[i + 2] = (byte)(inside ? 140 : 40); person.Rgba[i + 3] = 255;
+            }
+            var m = MattingService.Segment(person);
+            Check(m.Width == 320 && m.Alpha[160 * 320 + 160] > 200 && m.Alpha[5 * 320 + 5] < 60, "mô hình tách nền thật: giữa là chủ thể, góc là nền");
+            var composite = Background.Apply(person, new BackgroundOptions { Matte = m, Mode = BackgroundMode.Color, Color = new Rgb(255, 255, 255) });
+            Check(composite.Rgba[(5 * 320 + 5) * 4] > 240, "mô hình tách nền thật: ghép nền trắng");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("  FAIL chạy mô hình lỗi: " + ex);
+            failures++;
+        }
+    }
 }
 
 Console.WriteLine(failures == 0 ? "\nTất cả đạt" : $"\n{failures} lỗi");

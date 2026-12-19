@@ -391,6 +391,48 @@ static class SelfTests
         Check(proFull.Width == 240 && proFull.Height == 240, "Pipeline: màu + mụn + studio + nét giữ kích thước");
         Check(new AdvancedOptions { Sharpen = 0.2 }.IsEmpty == false && new AdvancedOptions { Grade = new GradeOptions() }.IsEmpty, "IsEmpty nhận ra thanh mới");
 
+
+        Console.WriteLine("Đổi nền");
+        {
+            // ảnh: nền xanh lá, "người" hình elip da cam ở giữa
+            int pw = 240, ph = 320; var person = new PixelImage(pw, ph);
+            for (int y = 0; y < ph; y++) for (int x = 0; x < pw; x++)
+            {
+                double dx = (x - 120) / 70.0, dy = (y - 160) / 120.0; bool inside = dx * dx + dy * dy < 1;
+                int i = (y * pw + x) * 4; person.Rgba[i] = (byte)(inside ? 220 : 40); person.Rgba[i + 1] = (byte)(inside ? 160 : 150); person.Rgba[i + 2] = (byte)(inside ? 130 : 60); person.Rgba[i + 3] = 255;
+            }
+            // mặt nạ thô 32x32 (cố ý thô hơn ảnh)
+            var coarse = new byte[32 * 32];
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { double dx = (x + 0.5 - 16) / 9.5, dy = (y + 0.5 - 16) / 12.5; coarse[y * 32 + x] = (byte)(dx * dx + dy * dy < 1 ? 255 : 0); }
+            var matte = new AlphaMatte(32, 32, coarse);
+            var white = Background.Apply(person, new BackgroundOptions { Matte = matte, Mode = BackgroundMode.Color, Color = new Rgb(255, 255, 255) });
+            int Px(PixelImage im, int x, int y, int c) => im.Rgba[(y * im.Width + x) * 4 + c];
+            Check(Px(white, 120, 160, 0) is > 200 and < 235 && Px(white, 120, 160, 1) is > 140 and < 175, "đổi nền: chủ thể giữ nguyên màu", $"{Px(white, 120, 160, 0)},{Px(white, 120, 160, 1)}");
+            Check(Px(white, 5, 5, 0) > 245 && Px(white, 5, 5, 1) > 245 && Px(white, 230, 310, 2) > 245, "đổi nền: nền thành màu trắng");
+            // viền bám theo cạnh thật: tại hàng giữa, cạnh thật ở x=50 và x=190
+            int leftEdge = -1; for (int x = 0; x < pw; x++) if (Px(white, x, 160, 2) < 200) { leftEdge = x; break; }
+            Check(leftEdge is >= 44 and <= 56, "đổi nền: viền bám theo cạnh thật dù mặt nạ thô", $"mép trái={leftEdge}");
+            var bgBlur = Background.Apply(person, new BackgroundOptions { Matte = matte, Mode = BackgroundMode.Blur, Blur = 0.8 });
+            Check(Px(bgBlur, 120, 160, 0) is > 200, "làm mờ phông: chủ thể vẫn nét");
+            var tile = new PixelImage(40, 40); for (int i = 0; i < tile.Rgba.Length; i += 4) { tile.Rgba[i] = 10; tile.Rgba[i + 1] = 20; tile.Rgba[i + 2] = 250; tile.Rgba[i + 3] = 255; }
+            var withImg = Background.Apply(person, new BackgroundOptions { Matte = matte, Mode = BackgroundMode.Image, Image = tile });
+            Check(Px(withImg, 5, 5, 2) > 240 && Px(withImg, 5, 5, 0) < 30, "ảnh nền: phủ kín khung");
+            var gradImg = Background.Apply(person, new BackgroundOptions { Matte = matte, Mode = BackgroundMode.Gradient, Color = new Rgb(255, 0, 0), Color2 = new Rgb(0, 0, 255) });
+            Check(Px(gradImg, 5, 5, 0) > 240 && Px(gradImg, 5, 314, 2) > 240, "nền chuyển sắc: trên đỏ, dưới xanh");
+            var pr = Pipeline.Run(person, Looks.Vivid, null, new AdvancedOptions { Background = new BackgroundOptions { Matte = matte, Mode = BackgroundMode.Color, Color = new Rgb(0, 0, 0) } });
+            Check(pr.Width == pw && Px(pr, 5, 5, 0) < 20, "Pipeline: đổi nền chạy trước các bước khác");
+            Check(new AdvancedOptions { Background = new BackgroundOptions { Mode = BackgroundMode.Color } }.IsEmpty, "IsEmpty: chưa có mặt nạ thì coi như trống");
+            var bigPerson = Landscape(3000, 2000);
+            var bigBg = Background.Apply(bigPerson, new BackgroundOptions { Matte = matte, Mode = BackgroundMode.Blur });
+            Check(bigBg.Width == 3000 && bigBg.Height == 2000, "đổi nền: ảnh lớn (6 MP) giữ kích thước");
+            // chuẩn bị tensor / đọc kết quả mô hình
+            var tensor = Matting.ToTensor(person);
+            Check(tensor.Length == 3 * 320 * 320 && float.IsFinite(tensor[0]) && tensor[0] < 0 && tensor[160 * 320 + 160] > 0, "tensor mô hình: kích thước và chuẩn hoá", $"{tensor[0]:F2} {tensor[160 * 320 + 160]:F2}");
+            var fake = new float[320 * 320]; for (int i = 0; i < fake.Length; i++) fake[i] = 0.2f + 0.5f * (i % 320 > 160 ? 1 : 0);
+            var fm = Matting.FromModelOutput(fake);
+            Check(fm.Alpha[0] == 0 && fm.Alpha[319] == 255, "kết quả mô hình: kéo giãn về 0..255");
+        }
+
         Console.WriteLine("Hiệu năng (ảnh 12 MP)");
         var huge = Landscape(4000, 3000);
         var sw = Stopwatch.StartNew();
