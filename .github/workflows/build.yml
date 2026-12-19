@@ -1,0 +1,73 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  core-tests:
+    name: Kiểm tra bộ xử lý ảnh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Chạy kiểm tra tự động
+        run: dotnet run --project tests/Snapo.Core.SelfTest -c Release
+
+  windows:
+    name: Build và đóng gói Windows
+    needs: core-tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build toàn bộ solution
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet build SnapoPhoto.sln -c Release 2>&1 | tee build.log || {
+            grep -E "error " build.log | sort -u | head -30 | while IFS= read -r l; do echo "::error::${l:0:450}"; done
+            exit 1
+          }
+
+      - name: Đóng gói app Windows (1 file .exe)
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet publish src/Snapo.Desktop -c Release -r win-x64 --self-contained true \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true -o publish 2>&1 | tee publish.log || {
+            grep -E "error " publish.log | sort -u | head -30 | while IFS= read -r l; do echo "::error::${l:0:450}"; done
+            exit 1
+          }
+
+      - name: Nén thành file zip
+        shell: pwsh
+        run: |
+          Remove-Item publish/*.pdb -ErrorAction SilentlyContinue
+          Compress-Archive -Path publish/* -DestinationPath SnapoPhoto-win-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnapoPhoto-win-x64
+          path: SnapoPhoto-win-x64.zip
+
+      - name: Phát hành (khi gắn tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" SnapoPhoto-win-x64.zip \
+            --title "Snapo Photo $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
