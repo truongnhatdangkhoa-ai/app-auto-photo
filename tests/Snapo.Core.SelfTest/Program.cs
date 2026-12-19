@@ -330,6 +330,67 @@ static class SelfTests
         Check(UpdateParser.FindUpdate(RelJson("v2.0.0"), new Version(1, 1, 0), IsWin, "https://evil.example/") == null, "link tải ngoài kho cho phép → từ chối");
         Check(UpdateParser.FindUpdate("{}", new Version(1, 0, 0), IsWin, prefix) == null && UpdateParser.FindUpdate("[1]", new Version(1, 0, 0), IsWin, prefix) == null, "JSON lạ → không lỗi");
 
+        Console.WriteLine("Chỉnh màu chuyên nghiệp, nét, mụn, ánh sáng studio");
+        var flatGrey = Solid(120, 80, 128, 128, 128);
+        double Avg(PixelImage im, int ch) { double sm = 0; for (int i = ch; i < im.Rgba.Length; i += 4) sm += im.Rgba[i]; return sm / (im.Rgba.Length / 4); }
+        Check(ReferenceEquals(ColorGrade.Apply(flatGrey, new GradeOptions()), flatGrey), "chỉnh màu: để mặc định thì không đổi");
+        Check(Avg(ColorGrade.Apply(flatGrey, new GradeOptions { Exposure = 0.5 }), 1) > 150 && Avg(ColorGrade.Apply(flatGrey, new GradeOptions { Exposure = -0.5 }), 1) < 105, "chỉnh màu: phơi sáng tăng / giảm");
+        var warm = ColorGrade.Apply(flatGrey, new GradeOptions { Temperature = 0.8 });
+        Check(Avg(warm, 0) > Avg(warm, 2) + 25, "chỉnh màu: nhiệt độ ấm → đỏ > xanh dương");
+        var cool = ColorGrade.Apply(flatGrey, new GradeOptions { Temperature = -0.8 });
+        Check(Avg(cool, 2) > Avg(cool, 0) + 25, "chỉnh màu: nhiệt độ lạnh → xanh dương > đỏ");
+        var greyRamp = new PixelImage(256, 8);
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 256; x++) { int i = (y * 256 + x) * 4; greyRamp.Rgba[i] = greyRamp.Rgba[i + 1] = greyRamp.Rgba[i + 2] = (byte)x; greyRamp.Rgba[i + 3] = 255; }
+        var shadowsUp = ColorGrade.Apply(greyRamp, new GradeOptions { Shadows = 0.8 });
+        Check(shadowsUp.Rgba[40 * 4] > greyRamp.Rgba[40 * 4] + 8 && Math.Abs(shadowsUp.Rgba[240 * 4] - 240) <= 6, "chỉnh màu: nâng vùng tối, vùng sáng gần như giữ");
+        var highsDown = ColorGrade.Apply(greyRamp, new GradeOptions { Highlights = -0.8 });
+        Check(highsDown.Rgba[220 * 4] < 220 - 8 && Math.Abs(highsDown.Rgba[30 * 4] - 30) <= 6, "chỉnh màu: kéo vùng sáng xuống, vùng tối giữ");
+        var contrasty = ColorGrade.Apply(greyRamp, new GradeOptions { Contrast = 0.7 });
+        Check(contrasty.Rgba[60 * 4] < 60 && contrasty.Rgba[200 * 4] > 200, "chỉnh màu: tương phản mở rộng hai đầu");
+        var colorful = Solid(60, 40, 200, 110, 90);
+        double Spread(PixelImage im) { double r = im.Rgba[0], g = im.Rgba[1], b = im.Rgba[2]; return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)); }
+        Check(Spread(ColorGrade.Apply(colorful, new GradeOptions { Saturation = -1 })) < 6 && Spread(ColorGrade.Apply(colorful, new GradeOptions { Saturation = 0.5 })) > Spread(colorful), "chỉnh màu: bão hòa về 0 → xám; tăng → đậm hơn");
+        var pale = Solid(60, 40, 140, 120, 115); var vivid = Solid(60, 40, 220, 90, 60);
+        double gainPale = Spread(ColorGrade.Apply(pale, new GradeOptions { Vibrance = 0.8 })) / Spread(pale), gainVivid = Spread(ColorGrade.Apply(vivid, new GradeOptions { Vibrance = 0.8 })) / Spread(vivid);
+        Check(gainPale > gainVivid, "chỉnh màu: vibrance tăng nhiều ở vùng nhạt hơn vùng đậm");
+        var soft = new PixelImage(200, 100);
+        for (int y = 0; y < 100; y++) for (int x = 0; x < 200; x++) { int i = (y * 200 + x) * 4; byte v = (byte)(x < 100 ? 90 : 160); if (x >= 98 && x < 102) v = (byte)(90 + (x - 97) * 17); soft.Rgba[i] = soft.Rgba[i + 1] = soft.Rgba[i + 2] = v; soft.Rgba[i + 3] = 255; }
+        var clar = ColorGrade.Apply(soft, new GradeOptions { Clarity = 0.8 });
+        Check(clar.Rgba[(50 * 200 + 96) * 4] <= soft.Rgba[(50 * 200 + 96) * 4] && clar.Rgba[(50 * 200 + 104) * 4] >= soft.Rgba[(50 * 200 + 104) * 4], "chỉnh màu: clarity làm cạnh đanh hơn");
+
+        var blurry = new PixelImage(200, 100);
+        for (int y = 0; y < 100; y++) for (int x = 0; x < 200; x++) { int i = (y * 200 + x) * 4; double t = Math.Clamp((x - 96) / 8.0, 0, 1); byte v = (byte)(80 + 100 * t); blurry.Rgba[i] = blurry.Rgba[i + 1] = blurry.Rgba[i + 2] = v; blurry.Rgba[i + 3] = 255; }
+        var sharp = Sharpen.Apply(blurry, 0.7);
+        int stepBefore = blurry.Rgba[(50 * 200 + 102) * 4] - blurry.Rgba[(50 * 200 + 94) * 4], stepAfter = sharp.Rgba[(50 * 200 + 102) * 4] - sharp.Rgba[(50 * 200 + 94) * 4];
+        Check(stepAfter > stepBefore + 10, "tăng nét: cạnh mờ dốc hơn", $"{stepBefore} → {stepAfter}");
+        Check(ReferenceEquals(Sharpen.Apply(blurry, 0), blurry), "tăng nét: mức 0 thì không đổi");
+        var flatNoise = Noisy(200, 100, 1.2, 120);
+        var sharpFlat = Sharpen.Apply(flatNoise, 0.5);
+        Check(SceneAdvisor.EstimateNoise(sharpFlat) < SceneAdvisor.EstimateNoise(flatNoise) * 1.8 + 0.3, "tăng nét: ngưỡng chống khuếch đại nhiễu nhẹ");
+        Check(Sharpen.Apply(Solid(50, 50, 10, 200, 30), 1.0).Rgba[0] == 10, "tăng nét: vùng phẳng giữ nguyên màu");
+
+        var face = new PixelImage(240, 240);
+        for (int y = 0; y < 240; y++) for (int x = 0; x < 240; x++) { int i = (y * 240 + x) * 4; int j = (int)(rng.NextDouble() * 4 - 2); face.Rgba[i] = (byte)(205 + j); face.Rgba[i + 1] = (byte)(150 + j); face.Rgba[i + 2] = (byte)(120 + j); face.Rgba[i + 3] = 255; }
+        void Dot(int cx, int cy, int r, int dr, int dg, int db) { for (int y = cy - r; y <= cy + r; y++) for (int x = cx - r; x <= cx + r; x++) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) { int i = (y * 240 + x) * 4; face.Rgba[i] = (byte)(face.Rgba[i] + dr); face.Rgba[i + 1] = (byte)(face.Rgba[i + 1] + dg); face.Rgba[i + 2] = (byte)(face.Rgba[i + 2] + db); } }
+        Dot(80, 90, 3, -25, -35, -30);   // nốt tối nhỏ
+        Dot(150, 70, 3, 0, -40, -30);    // mụn đỏ
+        for (int x = 40; x < 200; x++) for (int y = 160; y < 163; y++) { int i = (y * 240 + x) * 4; face.Rgba[i] = 170; face.Rgba[i + 1] = 110; face.Rgba[i + 2] = 90; } // đường dài (như nếp / lông mày)
+        var cleaned = Blemish.Apply(face, 0.9);
+        int P(PixelImage im, int x, int y, int ch) => im.Rgba[(y * 240 + x) * 4 + ch];
+        Check(Math.Abs(P(cleaned, 80, 90, 1) - 150) < 14, "xóa mụn: nốt tối nhỏ biến mất", $"G={P(cleaned, 80, 90, 1)} (trước {P(face, 80, 90, 1)})");
+        Check(Math.Abs(P(cleaned, 150, 70, 1) - 150) < 14, "xóa mụn: mụn đỏ biến mất", $"G={P(cleaned, 150, 70, 1)} (trước {P(face, 150, 70, 1)})");
+        Check(P(cleaned, 100, 161, 0) == 170, "xóa mụn: đường dài (lông mày / nếp) được giữ nguyên");
+        Check(ReferenceEquals(Blemish.Apply(Solid(100, 100, 30, 60, 200), 1.0), null) == false && Blemish.Detect(Solid(100, 100, 30, 60, 200), 1.0).All(b => b == 0), "xóa mụn: ảnh không có da thì không đụng");
+
+        var portrait = Solid(300, 200, 200, 150, 120);
+        var lit = StudioLight.Apply(portrait, 0.8);
+        double brightC = lit.Rgba[(80 * 300 + 150) * 4 + 1], brightE = lit.Rgba[(5 * 300 + 5) * 4 + 1];
+        Check(brightC > 150 && brightE < brightC - 25, "ánh sáng studio: tâm sáng hơn, viền tối hơn", $"giữa={brightC} góc={brightE}");
+        Check(ReferenceEquals(StudioLight.Apply(portrait, 0), portrait), "ánh sáng studio: mức 0 thì không đổi");
+        var proFull = Pipeline.Run(face, Looks.Vivid, null, new AdvancedOptions { Blemish = 0.6, Sharpen = 0.5, Studio = 0.4, Grade = new GradeOptions { Exposure = 0.1, Clarity = 0.3, Temperature = 0.2 } });
+        Check(proFull.Width == 240 && proFull.Height == 240, "Pipeline: màu + mụn + studio + nét giữ kích thước");
+        Check(new AdvancedOptions { Sharpen = 0.2 }.IsEmpty == false && new AdvancedOptions { Grade = new GradeOptions() }.IsEmpty, "IsEmpty nhận ra thanh mới");
+
         Console.WriteLine("Hiệu năng (ảnh 12 MP)");
         var huge = Landscape(4000, 3000);
         var sw = Stopwatch.StartNew();
