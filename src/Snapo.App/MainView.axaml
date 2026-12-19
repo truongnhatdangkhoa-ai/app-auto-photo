@@ -383,9 +383,18 @@
             <TextBlock Text="Lưu ý: đổi nền áp dụng cho ảnh đang mở, chưa dùng cho xử lý hàng loạt." FontSize="12" Opacity="0.55" TextWrapping="Wrap" />
             </StackPanel>
           </Expander>
-          <Expander x:Name="PanelErase" Header="Xóa vật nhỏ" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Classes="dock">
+          <Expander x:Name="PanelErase" Header="Xóa người / vật" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Classes="dock">
             <StackPanel Spacing="12" Margin="2,6,6,10">
-            <TextBlock Text="Bật chế độ cọ rồi tô lên vật cần xóa (dây điện, người đi ngang, vết bẩn). Hợp với vật nhỏ trên nền khá đồng đều; vùng lớn sẽ bị nhòe." FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+            <TextBlock Text="Xóa người đi lạc vào ảnh: bấm “Tìm người trong ảnh”, bấm vào người muốn xóa (bấm lần nữa để bỏ chọn), rồi bấm “Xóa phần đã chọn”. Phần trống được tự điền theo nền xung quanh." FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+            <WrapPanel>
+              <Button x:Name="PersonFindButton" Content="Tìm người trong ảnh" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
+              <Button x:Name="PersonRemoveButton" Content="Xóa phần đã chọn" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
+              <Button x:Name="PersonUndoButton" Content="Hoàn tác (Ctrl+Z)" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
+            </WrapPanel>
+            <ProgressBar x:Name="PersonProgress" Minimum="0" Maximum="1" IsVisible="False" />
+            <TextBlock x:Name="PersonStatus" Text="Bấm “Tìm người trong ảnh” để bắt đầu." FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
+            <CheckBox x:Name="PersonWithBrush" Content="Xóa luôn cả những chỗ đã tô bằng cọ" IsChecked="False" />
+            <TextBlock Text="Vật nhỏ khác (dây điện, vết bẩn): bật cọ rồi tô lên chỗ cần xóa." FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
             <WrapPanel>
               <ToggleButton x:Name="BrushToggle" Content="Bật cọ xóa" Margin="0,0,8,6" Padding="14,8" />
               <Button x:Name="BrushUndoButton" Content="Hoàn tác nét" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
@@ -396,7 +405,7 @@
               <Slider x:Name="BrushSizeSlider" Grid.Column="1" Minimum="1" Maximum="10" Value="3" />
               <TextBlock x:Name="BrushSizeValue" Grid.Column="2" Text="3" TextAlignment="Right" VerticalAlignment="Center" Opacity="0.8" />
             </Grid>
-            <TextBlock Text="Mẹo: lăn chuột để phóng to, giữ chuột phải hoặc chuột giữa để kéo ảnh khi đang dùng cọ." FontSize="12" Opacity="0.55" TextWrapping="Wrap" />
+            <TextBlock Text="Mẹo: lăn chuột để phóng to, giữ chuột phải hoặc chuột giữa để kéo ảnh. Nền có hoa văn, cỏ, cát, nước, lá thì kết quả đẹp nhất; nền có đường thẳng rõ nét (tòa nhà, hàng rào) có thể bị lệch." FontSize="12" Opacity="0.55" TextWrapping="Wrap" />
             </StackPanel>
           </Expander>
             </StackPanel>

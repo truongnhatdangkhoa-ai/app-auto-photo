@@ -152,6 +152,19 @@ try
     view.AddStrokeForTest(0.30, 0.40, 0.55, 0.45, 0.02);
     Pump(2500);
     Shot(win, "06-desktop-xoa-vat-nho");
+
+    // Xóa người: chọn một vùng hình bầu dục (giả làm người) rồi xóa, kiểm tra ảnh đổi và có thể hoàn tác.
+    view.SetBrushForTest(false);
+    var person = new byte[64 * 64];
+    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { double dx = (x - 32) / 9.0, dy = (y - 36) / 18.0; person[y * 64 + x] = (byte)(dx * dx + dy * dy < 1 ? 255 : 0); }
+    view.SetEraseForTest();
+    view.SetPeopleForTest(person, 64, 64, (0.5, 0.55));
+    Pump(1500);
+    Shot(win, "10-desktop-chon-nguoi");
+    PumpUntil(view.RemoveSelectedForTest(), 60000);
+    Pump(2500);
+    Check(view.UndoDepthForTest == 1, "xóa người: đã xóa và lưu được bước hoàn tác");
+    Shot(win, "11-desktop-da-xoa-nguoi");
     win.Close();
 
     var phoneView = new MainView();
@@ -200,6 +213,35 @@ catch (Exception ex)
         catch (Exception ex)
         {
             Console.WriteLine("  FAIL chạy mô hình lỗi: " + ex);
+            failures++;
+        }
+    }
+}
+
+// Mô hình nhận diện người thật (u2net_human_seg): chỉ kiểm tra chạy được và trả mặt nạ đúng cỡ.
+{
+    PersonService.ModelPath = Path.Combine(Path.GetTempPath(), "snapo-test-models", "u2net_human_seg.onnx");
+    bool downloaded = false;
+    try
+    {
+        var t = PersonService.EnsureModelAsync(null, CancellationToken.None);
+        PumpUntil(t, 420000);
+        downloaded = t.IsCompletedSuccessfully && PersonService.IsModelReady;
+        if (!downloaded) Console.WriteLine("  CẢNH BÁO không tải được mô hình nhận diện người (bỏ qua): " + t.Exception?.GetBaseException().Message);
+    }
+    catch (Exception ex) { Console.WriteLine("  CẢNH BÁO không tải được mô hình nhận diện người: " + ex.Message); }
+    if (downloaded)
+    {
+        try
+        {
+            var img = new PixelImage(400, 300);
+            for (int i = 0; i < img.Rgba.Length; i += 4) { img.Rgba[i] = 90; img.Rgba[i + 1] = 140; img.Rgba[i + 2] = 80; img.Rgba[i + 3] = 255; }
+            var pm = PersonService.FindPeople(img);
+            Check(pm.Length == 400 * 300, "mô hình nhận diện người thật: chạy được, mặt nạ đúng cỡ ảnh");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("  FAIL chạy mô hình nhận diện người lỗi: " + ex);
             failures++;
         }
     }
