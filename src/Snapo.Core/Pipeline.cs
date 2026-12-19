@@ -23,6 +23,8 @@ public sealed class AdvancedOptions
     public GradeOptions? Grade { get; init; }
     /// <summary>App tự đọc ảnh rồi chọn mức giảm nhiễu / HDR / khử sương / làm mịn da (lấy mức cao hơn giữa tự động và thủ công).</summary>
     public bool AutoEnhance { get; init; }
+    /// <summary>Mức áp dụng của chế độ tự động chuyên nghiệp (0..1.5, mặc định 1).</summary>
+    public double AutoStrength { get; init; } = 1.0;
     public SkyMode Sky { get; init; } = SkyMode.None;
     public SkyPreset SkyPreset { get; init; } = SkyPreset.ClearBlue;
     public double SkyStrength { get; init; } = 1.0;
@@ -74,13 +76,15 @@ public static class Pipeline
         }
 
         double dehaze = advanced?.Dehaze ?? 0, denoise = advanced?.Denoise ?? 0, tone = advanced?.LocalTone ?? 0, skin = advanced?.SkinSmooth ?? 0;
-        if (advanced?.AutoEnhance == true)
+        AutoPlan? plan = null;
+        if (advanced?.AutoEnhance == true && advanced.AutoStrength > 0)
         {
-            var advice = SceneAdvisor.Analyze(img);
-            dehaze = Math.Max(dehaze, advice.Dehaze);
-            denoise = Math.Max(denoise, advice.Denoise);
-            tone = Math.Max(tone, advice.LocalTone);
-            skin = Math.Max(skin, advice.SkinSmooth);
+            plan = AutoPro.Plan(img).Scaled(advanced.AutoStrength);
+            if (!plan.Grade.IsNeutral) img = ColorGrade.Apply(img, plan.Grade);   // sửa nền: cân bằng trắng, phơi sáng, vùng sáng / tối, màu
+            dehaze = Math.Max(dehaze, plan.Dehaze);
+            denoise = Math.Max(denoise, plan.Denoise);
+            tone = Math.Max(tone, plan.LocalTone);
+            skin = Math.Max(skin, plan.SkinSmooth);
         }
 
         if (advanced != null)
@@ -92,7 +96,7 @@ public static class Pipeline
         }
 
         var result = PhotoProcessor.Apply(img, look, options);
-        double blemish = advanced?.Blemish ?? 0;
+        double blemish = Math.Max(advanced?.Blemish ?? 0, plan?.Blemish ?? 0);
         if (blemish > 0) result = Blemish.Apply(result, blemish);
         if (skin > 0) result = SkinSmooth.Apply(result, skin * Math.Clamp(options?.Intensity ?? 1.0, 0, 1));
         if (advanced?.Style != null)
@@ -103,7 +107,8 @@ public static class Pipeline
 
         if (advanced?.Grade != null && !advanced.Grade.IsNeutral) result = ColorGrade.Apply(result, advanced.Grade);
         if ((advanced?.Studio ?? 0) > 0) result = StudioLight.Apply(result, advanced!.Studio);
-        if ((advanced?.Sharpen ?? 0) > 0) result = Sharpen.Apply(result, advanced!.Sharpen);
+        double sharpen = Math.Max(advanced?.Sharpen ?? 0, plan?.Sharpen ?? 0);
+        if (sharpen > 0) result = Sharpen.Apply(result, sharpen);
 
         if (tools != null)
         {

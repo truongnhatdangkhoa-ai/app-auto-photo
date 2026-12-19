@@ -1,3 +1,12 @@
+## Snapo Photo 1.5.0
+
+- **Giao diện kiểu Photoshop:** thanh menu (Tệp, Chỉnh sửa, Ảnh, Xem, Trợ giúp), hộp công cụ bên trái (Tay, Kính lúp, Cọ xóa vật, Cắt, So sánh), thanh tùy chọn, các bảng bên phải thu gọn được (Tự động, Phong cách, Màu sắc, Chất lượng, Công cụ, Đổi nền, Xóa vật nhỏ), biểu đồ sáng và thanh trạng thái có phóng to. Có phím tắt: Ctrl+O mở, Ctrl+S lưu, Ctrl+B so sánh, H / Z / J / C chọn công cụ, Ctrl+0 và Ctrl+1 phóng to.
+- **Tự động chỉnh chuyên nghiệp hơn (bật sẵn):** app đọc cảnh (chân dung, phong cảnh, thiếu sáng), cân bằng màu, đưa độ sáng về mức dễ nhìn, kéo lại vùng cháy sáng và vùng tối, tăng tương phản, màu và độ nét, giảm nhiễu, khử sương mù; có người thì làm mịn da. Thanh “Mức tự động” chỉnh mạnh nhẹ, mục “App đã làm” liệt kê các bước đã áp dụng.
+
+### Giới hạn cần biết
+- Nhận diện chân dung dựa trên màu da, ảnh có nhiều mảng màu giống da (hoa cam, đất cát) có thể bị nhận nhầm; kéo “Mức tự động” xuống hoặc tắt nếu thấy không hợp.
+- Cân bằng màu tự động có giới hạn để không làm hỏng màu hoàng hôn hay cảnh nhiều cây xanh.
+
 ## Snapo Photo 1.4.0
 
 - **Đổi nền và làm mờ phông (AI chạy ngay trên máy):** tab “Đổi nền” tách người / vật chính khỏi nền, rồi bạn chọn làm mờ phông, nền trắng, xám studio, xanh ảnh thẻ, nền chuyển sắc hoặc dùng ảnh của bạn. Viền được căn theo cạnh thật của ảnh, có thanh chỉnh độ mềm viền.
