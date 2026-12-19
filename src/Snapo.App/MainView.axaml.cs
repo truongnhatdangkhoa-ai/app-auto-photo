@@ -1,5 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -26,6 +29,13 @@ public partial class MainView : UserControl
     CancellationTokenSource? _batchCts;
 
     StyleProfile? _style;
+    PixelImage? _logo;
+    string? _stampText;
+    PixelImage? _stampImage;
+    readonly List<BrushStroke> _strokes = new();
+    List<(double U, double V)>? _currentPoints;
+    Avalonia.Controls.Shapes.Polyline? _currentLine;
+    bool _brushOn;
     int _renderVersion, _thumbVersion, _scheduleVersion;
     bool _ready, _busyBatch;
 
@@ -56,6 +66,28 @@ public partial class MainView : UserControl
             StyleStrengthValue.Text = $"{(int)StyleStrengthSlider.Value}%";
             if (_style != null) ScheduleRender();
         };
+        HookSlider(DenoiseSlider, DenoiseValue, "%", true);
+        HookSlider(LocalToneSlider, LocalToneValue, "%", true);
+        HookSlider(SkinSlider, SkinValue, "%", true);
+        HookSlider(WmSizeSlider, WmSizeValue, "%", HasWatermark);
+        HookSlider(WmOpacitySlider, WmOpacityValue, "%", HasWatermark);
+        HookSlider(BrushSizeSlider, BrushSizeValue, "", false);
+        AutoEnhanceCheck.IsCheckedChanged += (_, _) => ScheduleRender();
+        StraightenCheck.IsCheckedChanged += (_, _) => ScheduleRender();
+        SmartCropCheck.IsCheckedChanged += (_, _) => ScheduleRender();
+        CropCombo.SelectionChanged += (_, _) => ScheduleRender();
+        FrameCombo.SelectionChanged += (_, _) => ScheduleRender();
+        WatermarkPosCombo.SelectionChanged += (_, _) => ScheduleRender();
+        WatermarkText.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) ScheduleRender(); };
+        LogoButton.Click += async (_, _) => await PickLogoAsync();
+        LogoClearButton.Click += (_, _) => ClearLogo();
+        BrushToggle.IsCheckedChanged += (_, _) => SetBrushMode(BrushToggle.IsChecked == true);
+        BrushUndoButton.Click += (_, _) => UndoStroke();
+        BrushClearButton.Click += (_, _) => ClearStrokes();
+        BrushLayer.PointerPressed += OnBrushPressed;
+        BrushLayer.PointerMoved += OnBrushMoved;
+        BrushLayer.PointerReleased += OnBrushReleased;
+        BrushLayer.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) RedrawStrokes(); };
         SkyCombo.SelectionChanged += (_, _) =>
         {
             SkyPresetCombo.IsEnabled = SkyCombo.SelectedIndex == 2;
@@ -89,11 +121,67 @@ public partial class MainView : UserControl
     AdvancedOptions CurrentAdvanced() => new()
     {
         Dehaze = DehazeSlider.Value / 100.0,
+        Denoise = DenoiseSlider.Value / 100.0,
+        LocalTone = LocalToneSlider.Value / 100.0,
+        SkinSmooth = SkinSlider.Value / 100.0,
+        AutoEnhance = AutoEnhanceCheck.IsChecked == true,
         Sky = SkyCombo.SelectedIndex switch { 1 => SkyMode.Enhance, 2 => SkyMode.Replace, _ => SkyMode.None },
         SkyPreset = SkyPresetCombo.SelectedIndex switch { 1 => SkyPreset.Sunset, 2 => SkyPreset.SoftClouds, _ => SkyPreset.ClearBlue },
         Style = _style,
         StyleStrength = StyleStrengthSlider.Value / 100.0,
     };
+
+    static readonly double?[] CropAspects = { null, 1.0, 0.8, 0.75, 16.0 / 9, 9.0 / 16 };
+
+    bool HasWatermark() => _logo != null || !string.IsNullOrWhiteSpace(WatermarkText.Text);
+
+    PixelImage? CurrentStamp()
+    {
+        if (_logo != null) return _logo;
+        string text = (WatermarkText.Text ?? "").Trim();
+        if (text.Length == 0) return null;
+        if (_stampImage == null || _stampText != text)
+        {
+            try { _stampImage = TextStamp.Render(text); }
+            catch (Exception ex) { SetStatus("Không vẽ được chữ đóng dấu: " + ex.Message); _stampImage = null; return null; }
+            _stampText = text;
+        }
+        return _stampImage;
+    }
+
+    /// <summary>Công cụ hình học / khung / dấu. Khi đang vẽ cọ xóa thì tắt hết để tọa độ nét cọ khớp với ảnh gốc.</summary>
+    ToolOptions? CurrentTools()
+    {
+        if (_brushOn) return null;
+        var tools = new ToolOptions
+        {
+            Straighten = StraightenCheck.IsChecked == true,
+            CropAspect = CropAspects[Math.Clamp(CropCombo.SelectedIndex, 0, CropAspects.Length - 1)],
+            SmartCrop = SmartCropCheck.IsChecked == true,
+            Frame = (FrameStyle)Math.Clamp(FrameCombo.SelectedIndex, 0, 4),
+            Watermark = CurrentStamp(),
+            WatermarkPosition = WatermarkPosCombo.SelectedIndex switch
+            {
+                1 => OverlayPosition.BottomLeft, 2 => OverlayPosition.TopRight, 3 => OverlayPosition.TopLeft, 4 => OverlayPosition.Center,
+                _ => OverlayPosition.BottomRight,
+            },
+            WatermarkSize = Math.Max(0.05, WmSizeSlider.Value / 100.0),
+            WatermarkOpacity = WmOpacitySlider.Value / 100.0,
+        };
+        return tools.IsEmpty ? null : tools;
+    }
+
+    void HookSlider(Slider slider, TextBlock label, string suffix, bool render) => HookSlider(slider, label, suffix, () => render);
+
+    void HookSlider(Slider slider, TextBlock label, string suffix, Func<bool> render)
+    {
+        slider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty) return;
+            label.Text = $"{(int)slider.Value}{suffix}";
+            if (render()) ScheduleRender();
+        };
+    }
 
     void SetStatus(string text) => StatusText.Text = text;
 
@@ -140,6 +228,7 @@ public partial class MainView : UserControl
     public async Task LoadImageAsync(PixelImage img, string fileName)
     {
         _full = img;
+        if (_strokes.Count > 0) { _strokes.Clear(); BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = false; }
         _preview = img.Downscale(PreviewSide);
         _thumbSource = img.Downscale(ThumbSide);
         _fileName = Path.GetFileNameWithoutExtension(fileName);
@@ -150,6 +239,8 @@ public partial class MainView : UserControl
 
         EmptyHint.IsVisible = false;
         SaveButton.IsEnabled = true;
+        BrushLayer.IsVisible = _brushOn;
+        RedrawStrokes();
         SetStatus($"{fileName} — {img.Width}×{img.Height}");
         StartThumbnails();
         await RenderPreviewAsync();
@@ -163,6 +254,31 @@ public partial class MainView : UserControl
     }
 
     public void SetAdvancedOpen(bool open) => AdvancedExpander.IsExpanded = open;
+
+    public void SetToolsOpen(bool open) => ToolsExpander.IsExpanded = open;
+
+    public void SetEraseOpen(bool open) => EraseExpander.IsExpanded = open;
+
+    /// <summary>Bật thử vài công cụ (dùng cho kiểm tra tự động).</summary>
+    public void SetToolsForTest(int cropIndex, int frameIndex, string watermark, bool straighten, bool autoEnhance)
+    {
+        CropCombo.SelectedIndex = cropIndex;
+        FrameCombo.SelectedIndex = frameIndex;
+        WatermarkText.Text = watermark;
+        StraightenCheck.IsChecked = straighten;
+        AutoEnhanceCheck.IsChecked = autoEnhance;
+    }
+
+    /// <summary>Thêm một nét cọ xóa theo toạ độ chuẩn hoá (dùng cho kiểm tra tự động).</summary>
+    public void AddStrokeForTest(double u0, double v0, double u1, double v1, double radius)
+    {
+        _strokes.Add(new BrushStroke(new[] { (u0, v0), (u1, v1) }, radius));
+        BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = true;
+        RedrawStrokes();
+        ScheduleRender();
+    }
+
+    public void SetBrushForTest(bool on) => BrushToggle.IsChecked = on;
 
     async Task OpenFolderAsync()
     {
@@ -209,10 +325,13 @@ public partial class MainView : UserControl
         var look = SelectedLook;
         var opts = CurrentOptions();
         var adv = CurrentAdvanced();
+        var tools = CurrentTools();
+        var strokes = _strokes.ToArray();
         BusyBar.IsVisible = true;
         try
         {
-            var result = await Task.Run(() => Pipeline.Run(src, look, opts, adv));
+            var result = await Task.Run(() => Pipeline.Run(src, look, opts, adv, tools,
+                strokes.Length > 0 ? BrushMask.Build(strokes, src.Width, src.Height) : null));
             if (version != _renderVersion) return;
             var old = _processedBmp;
             _processedBmp = BitmapConverter.ToBitmap(result);
@@ -282,12 +401,15 @@ public partial class MainView : UserControl
         var look = SelectedLook;
         var opts = CurrentOptions();
         var adv = CurrentAdvanced();
+        var tools = CurrentTools();
+        var strokes = _strokes.ToArray();
         var format = file.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? OutputFormat.Png : OutputFormat.Jpeg;
         try
         {
             BusyBar.IsVisible = true;
             SetStatus("Đang xử lý ảnh gốc độ phân giải đầy đủ...");
-            var bytes = await Task.Run(() => ImageCodec.Encode(Pipeline.Run(full, look, opts, adv), format));
+            var bytes = await Task.Run(() => ImageCodec.Encode(
+                Pipeline.Run(full, look, opts, adv, tools, strokes.Length > 0 ? BrushMask.Build(strokes, full.Width, full.Height) : null), format));
             await using var stream = await file.OpenWriteAsync();
             try { stream.SetLength(0); } catch { /* một số luồng không hỗ trợ */ }
             await stream.WriteAsync(bytes);
@@ -316,6 +438,7 @@ public partial class MainView : UserControl
         var look = SelectedLook;
         var opts = CurrentOptions();
         var adv = CurrentAdvanced();
+        var tools = CurrentTools();
 
         BatchPanel.IsVisible = true;
         BatchProgress.Maximum = files.Count;
@@ -340,7 +463,7 @@ public partial class MainView : UserControl
                     await using (var rs = await f.OpenReadAsync())
                     {
                         var img = await Task.Run(() => ImageCodec.Load(rs));
-                        bytes = await Task.Run(() => ImageCodec.Encode(Pipeline.Run(img, look, opts, adv), OutputFormat.Jpeg));
+                        bytes = await Task.Run(() => ImageCodec.Encode(Pipeline.Run(img, look, opts, adv, tools), OutputFormat.Jpeg));
                     }
                     var outFile = await outFolder.CreateFileAsync(Path.GetFileNameWithoutExtension(f.Name) + "_snapo.jpg")
                         ?? throw new IOException("Không tạo được file kết quả.");
@@ -409,6 +532,157 @@ public partial class MainView : UserControl
         StyleName.Text = "Chưa chọn — học màu từ một ảnh bạn thích";
         StyleName.Opacity = 0.7;
         StyleClearButton.IsEnabled = false;
+        ScheduleRender();
+    }
+
+    // ---------- Logo đóng dấu ----------
+
+    async Task PickLogoAsync()
+    {
+        var sp = Storage;
+        if (sp == null) return;
+        var files = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Chọn logo (nên dùng PNG nền trong suốt)",
+            AllowMultiple = false,
+            FileTypeFilter = new[] { FilePickerFileTypes.ImageAll },
+        });
+        if (files.Count == 0) return;
+        try
+        {
+            await using var stream = await files[0].OpenReadAsync();
+            _logo = await Task.Run(() => ImageCodec.Load(stream).Downscale(800));
+            LogoName.Text = "Logo: " + files[0].Name;
+            LogoName.Opacity = 1;
+            LogoClearButton.IsEnabled = true;
+            ScheduleRender();
+        }
+        catch (Exception ex)
+        {
+            SetStatus("Không đọc được logo: " + ex.Message);
+        }
+    }
+
+    void ClearLogo()
+    {
+        _logo = null;
+        LogoName.Text = "Chưa chọn logo (nếu có logo thì dùng logo thay cho chữ)";
+        LogoName.Opacity = 0.6;
+        LogoClearButton.IsEnabled = false;
+        ScheduleRender();
+    }
+
+    // ---------- Cọ xóa vật nhỏ ----------
+
+    void SetBrushMode(bool on)
+    {
+        _brushOn = on;
+        BrushLayer.IsVisible = on && _preview != null;
+        if (on) RedrawStrokes();
+        ScheduleRender();
+        if (on) SetStatus("Tô lên vật cần xóa. Khi tắt cọ, ảnh sẽ hiện đủ công cụ cắt / khung / dấu.");
+    }
+
+    /// <summary>Vùng ảnh thật sự hiển thị (ảnh được căn giữa, giữ tỉ lệ) trong lớp vẽ.</summary>
+    Rect ImageRect()
+    {
+        var src = _preview;
+        double bw = BrushLayer.Bounds.Width, bh = BrushLayer.Bounds.Height;
+        if (src == null || bw <= 0 || bh <= 0) return default;
+        double scale = Math.Min(bw / src.Width, bh / src.Height);
+        double w = src.Width * scale, h = src.Height * scale;
+        return new Rect((bw - w) / 2, (bh - h) / 2, w, h);
+    }
+
+    double BrushRadius => BrushSizeSlider.Value * 0.004;
+
+    (double U, double V)? ToUv(Point p)
+    {
+        var r = ImageRect();
+        if (r.Width <= 0) return null;
+        return (Math.Clamp((p.X - r.X) / r.Width, 0, 1), Math.Clamp((p.Y - r.Y) / r.Height, 0, 1));
+    }
+
+    Avalonia.Controls.Shapes.Polyline NewLine(double radius)
+    {
+        var r = ImageRect();
+        return new Avalonia.Controls.Shapes.Polyline
+        {
+            Stroke = new SolidColorBrush(Color.FromArgb(150, 255, 70, 70)),
+            StrokeThickness = Math.Max(2, 2 * radius * Math.Max(r.Width, r.Height)),
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            IsHitTestVisible = false,
+        };
+    }
+
+    void AddLinePoint(Avalonia.Controls.Shapes.Polyline line, (double U, double V) uv)
+    {
+        var r = ImageRect();
+        line.Points.Add(new Point(r.X + uv.U * r.Width, r.Y + uv.V * r.Height));
+    }
+
+    void RedrawStrokes()
+    {
+        BrushLayer.Children.Clear();
+        foreach (var s in _strokes)
+        {
+            var line = NewLine(s.Radius);
+            foreach (var uv in s.Points) AddLinePoint(line, uv);
+            if (s.Points.Count == 1) AddLinePoint(line, s.Points[0]);
+            BrushLayer.Children.Add(line);
+        }
+    }
+
+    void OnBrushPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!_brushOn || _preview == null) return;
+        if (!e.GetCurrentPoint(BrushLayer).Properties.IsLeftButtonPressed) return;
+        var uv = ToUv(e.GetPosition(BrushLayer));
+        if (uv == null) return;
+        _currentPoints = new List<(double U, double V)> { uv.Value };
+        _currentLine = NewLine(BrushRadius);
+        AddLinePoint(_currentLine, uv.Value);
+        AddLinePoint(_currentLine, uv.Value);
+        BrushLayer.Children.Add(_currentLine);
+        e.Pointer.Capture(BrushLayer);
+        e.Handled = true;
+    }
+
+    void OnBrushMoved(object? sender, PointerEventArgs e)
+    {
+        if (_currentPoints == null || _currentLine == null) return;
+        var uv = ToUv(e.GetPosition(BrushLayer));
+        if (uv == null) return;
+        _currentPoints.Add(uv.Value);
+        AddLinePoint(_currentLine, uv.Value);
+    }
+
+    void OnBrushReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_currentPoints == null) return;
+        e.Pointer.Capture(null);
+        _strokes.Add(new BrushStroke(_currentPoints.ToArray(), BrushRadius));
+        _currentPoints = null;
+        _currentLine = null;
+        BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = true;
+        ScheduleRender();
+    }
+
+    void UndoStroke()
+    {
+        if (_strokes.Count == 0) return;
+        _strokes.RemoveAt(_strokes.Count - 1);
+        BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = _strokes.Count > 0;
+        RedrawStrokes();
+        ScheduleRender();
+    }
+
+    void ClearStrokes()
+    {
+        _strokes.Clear();
+        BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = false;
+        RedrawStrokes();
         ScheduleRender();
     }
 }

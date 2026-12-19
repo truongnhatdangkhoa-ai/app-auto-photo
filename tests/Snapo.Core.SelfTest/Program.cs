@@ -297,6 +297,11 @@ static class SelfTests
         var up = MaskOps.Resize(rmask, 200, 120, 400, 240);
         Check(up.Length == 400 * 240 && up[(2 * 20) * 400 + 10] == 255, "đổi kích thước mặt nạ theo ảnh gốc");
 
+        var strokeMask = BrushMask.Build(new[] { new BrushStroke(new[] { (0.25, 0.5), (0.75, 0.5) }, 0.02) }, 200, 100);
+        Check(strokeMask[50 * 200 + 100] == 255 && strokeMask[50 * 200 + 51] == 255 && strokeMask[10 * 200 + 100] == 0 && strokeMask[50 * 200 + 190] == 0, "cọ vẽ: nét liền giữa hai điểm, không tràn ra ngoài");
+        Check(BrushMask.Build(Array.Empty<BrushStroke>(), 50, 50).All(b => b == 0) && MaskOps.IsEmpty(BrushMask.Build(Array.Empty<BrushStroke>(), 50, 50)), "cọ vẽ: chưa vẽ → mặt nạ trống");
+        Check(BrushMask.Build(new[] { new BrushStroke(new[] { (0.5, 0.5) }, 0.05) }, 400, 400)[200 * 400 + 200] == 255, "cọ vẽ: chấm một điểm");
+
         Console.WriteLine("Chuỗi xử lý với công cụ mới");
         var toolsFull = Pipeline.Run(broken, Looks.Vivid, null,
             new AdvancedOptions { AutoEnhance = true, Denoise = 0.3, LocalTone = 0.3, SkinSmooth = 0.4 },
