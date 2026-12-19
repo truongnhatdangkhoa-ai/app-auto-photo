@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Snapo.App.MainView">
+  <Grid RowDefinitions="Auto,*,Auto,Auto" Background="#0f1217">
+
+    <!-- Thanh trên -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="12,10,12,6">
+      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <Image Source="avares://Snapo.App/Assets/logo.png" Width="30" Height="30" />
+        <TextBlock Text="Snapo Photo" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+      </StackPanel>
+      <Button x:Name="OpenButton" Grid.Column="1" Content="Mở ảnh" Margin="0,0,8,0" Padding="16,8" />
+      <Button x:Name="OpenFolderButton" Grid.Column="2" Content="Mở thư mục" Padding="16,8" />
+    </Grid>
+
+    <!-- Xem trước -->
+    <Grid Grid.Row="1" Margin="10,2,10,6">
+      <Border CornerRadius="10" Background="#171b21" ClipToBounds="True">
+        <Grid>
+          <Image x:Name="PreviewImage" Stretch="Uniform" />
+          <StackPanel x:Name="EmptyHint" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+            <TextBlock Text="Chọn một ảnh để bắt đầu" FontSize="18" HorizontalAlignment="Center" Opacity="0.85" />
+            <TextBlock Text="Rồi chạm vào một phong cách bên dưới — xong!" FontSize="13" HorizontalAlignment="Center" Opacity="0.55" />
+          </StackPanel>
+          <Border x:Name="OriginalBadge" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                  Margin="10" Padding="10,4" CornerRadius="6" Background="#CC000000">
+            <TextBlock Text="ẢNH GỐC" FontSize="12" FontWeight="SemiBold" />
+          </Border>
+          <ProgressBar x:Name="BusyBar" IsIndeterminate="True" IsVisible="False" VerticalAlignment="Top" />
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- Dải phong cách -->
+    <ListBox x:Name="LookList" Grid.Row="2" Height="132" Margin="6,0" Background="Transparent"
+             SelectionMode="Single" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+             ScrollViewer.VerticalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" Spacing="6" />
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Width="112" Spacing="4" ToolTip.Tip="{Binding Description}">
+            <Border CornerRadius="8" ClipToBounds="True" Height="78" Background="#222831">
+              <Image Source="{Binding Thumb}" Stretch="UniformToFill" />
+            </Border>
+            <TextBlock Text="{Binding Name}" FontSize="12" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <!-- Điều khiển -->
+    <ScrollViewer Grid.Row="3" MaxHeight="320" Background="#171b21">
+      <StackPanel Margin="12,8,12,12" Spacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <TextBlock Text="Cường độ" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <Slider x:Name="IntensitySlider" Grid.Column="1" Minimum="0" Maximum="100" Value="100" />
+          <TextBlock x:Name="IntensityValue" Grid.Column="2" Text="100%" MinWidth="48" TextAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+
+        <WrapPanel>
+          <ToggleButton x:Name="CompareToggle" Content="So sánh ảnh gốc" Margin="0,0,8,6" Padding="14,8" />
+          <CheckBox x:Name="AutoCheck" Content="Tự cân bằng sáng và màu" IsChecked="True" Margin="0,0,12,6" VerticalAlignment="Center" />
+          <Button x:Name="SaveButton" Content="Lưu ảnh" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
+          <Button x:Name="BatchButton" Content="Xử lý cả thư mục" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
+        </WrapPanel>
+
+        <Expander x:Name="AdvancedExpander" Header="Nâng cao" Background="#1d222a" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <StackPanel Spacing="10" Margin="0,8,0,0">
+            <Grid ColumnDefinitions="130,*,48">
+              <TextBlock Text="Khử sương mù" VerticalAlignment="Center" />
+              <Slider x:Name="DehazeSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="0" />
+              <TextBlock x:Name="DehazeValue" Grid.Column="2" Text="0%" TextAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,*">
+              <TextBlock Text="Bầu trời" VerticalAlignment="Center" />
+              <ComboBox x:Name="SkyCombo" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch" Margin="0,0,6,0">
+                <ComboBoxItem Content="Giữ nguyên" />
+                <ComboBoxItem Content="Làm đậm trời" />
+                <ComboBoxItem Content="Thay bầu trời" />
+              </ComboBox>
+              <ComboBox x:Name="SkyPresetCombo" Grid.Column="2" SelectedIndex="0" HorizontalAlignment="Stretch" IsEnabled="False">
+                <ComboBoxItem Content="Trời xanh" />
+                <ComboBoxItem Content="Hoàng hôn" />
+                <ComboBoxItem Content="Mây dịu" />
+              </ComboBox>
+            </Grid>
+            <Grid ColumnDefinitions="130,*,Auto">
+              <TextBlock Text="Theo ảnh mẫu" VerticalAlignment="Center" />
+              <TextBlock x:Name="StyleName" Grid.Column="1" Text="Chưa chọn — học màu từ một ảnh bạn thích" VerticalAlignment="Center" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                <Button x:Name="StyleButton" Content="Chọn ảnh mẫu" Padding="12,6" />
+                <Button x:Name="StyleClearButton" Content="Bỏ" Padding="12,6" IsEnabled="False" />
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="130,*,48">
+              <TextBlock Text="Mức theo ảnh mẫu" VerticalAlignment="Center" />
+              <Slider x:Name="StyleStrengthSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="70" />
+              <TextBlock x:Name="StyleStrengthValue" Grid.Column="2" Text="70%" TextAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+          </StackPanel>
+        </Expander>
+
+        <StackPanel x:Name="BatchPanel" IsVisible="False" Spacing="6">
+          <ProgressBar x:Name="BatchProgress" Minimum="0" Maximum="1" Value="0" />
+          <Button x:Name="BatchCancelButton" Content="Dừng" HorizontalAlignment="Left" Padding="14,6" />
+        </StackPanel>
+
+        <TextBlock x:Name="StatusText" Text="" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+
+  </Grid>
+</UserControl>
