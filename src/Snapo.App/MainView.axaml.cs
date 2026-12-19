@@ -32,6 +32,11 @@ public partial class MainView : UserControl
 
     StyleProfile? _style;
     PixelImage? _logo;
+    Expander[] _panels = Array.Empty<Expander>();
+    enum Tool { Hand, Zoom, Brush }
+    Tool _tool = Tool.Hand;
+    bool _inTool;
+    int[][]? _hist;
     AlphaMatte? _matte;
     PixelImage? _bgImage;
     bool _detecting;
@@ -147,6 +152,42 @@ public partial class MainView : UserControl
             if (UpdateService.Platform != null) await CheckUpdateAsync(true);
         };
 
+
+        // ----- giao diện kiểu Photoshop: bảng thu gọn được, hộp công cụ, menu -----
+        _panels = new[] { PanelAuto, PanelStyle, PanelColor, PanelQuality, PanelTools, PanelBackground, PanelErase };
+        foreach (var panel in _panels)
+        {
+            var pp = panel;
+            pp.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != Expander.IsExpandedProperty || !pp.IsExpanded) return;
+                foreach (var other in _panels) if (!ReferenceEquals(other, pp) && other.IsExpanded) other.IsExpanded = false;
+            };
+        }
+        HookSlider(AutoStrengthSlider, AutoStrengthValue, "%", () => AutoEnhanceCheck.IsChecked == true);
+        AutoEnhanceCheck.IsCheckedChanged += (_, _) => MenuAuto.IsChecked = AutoEnhanceCheck.IsChecked == true;
+        StraightenCheck.IsCheckedChanged += (_, _) => MenuStraighten.IsChecked = StraightenCheck.IsChecked == true;
+        MenuAuto.IsChecked = AutoEnhanceCheck.IsChecked == true;
+        MenuAuto.Click += (_, _) => AutoEnhanceCheck.IsChecked = !(AutoEnhanceCheck.IsChecked == true);
+        MenuStraighten.Click += (_, _) => StraightenCheck.IsChecked = !(StraightenCheck.IsChecked == true);
+        var cropItems = new[] { MenuCrop0, MenuCrop1, MenuCrop2, MenuCrop3, MenuCrop4, MenuCrop5 };
+        for (int ci = 0; ci < cropItems.Length; ci++) { int idx = ci; cropItems[ci].Click += (_, _) => CropCombo.SelectedIndex = idx; }
+        MenuOpen.Click += async (_, _) => await OpenImageAsync();
+        MenuSave.Click += async (_, _) => await SaveAsync();
+        MenuCompare.Click += (_, _) => CompareToggle.IsChecked = !(CompareToggle.IsChecked == true);
+        MenuClearStrokes.Click += (_, _) => ClearStrokes();
+        MenuZoomIn.Click += (_, _) => ZoomAt(HostCenter(), 1.4);
+        MenuZoomOut.Click += (_, _) => ZoomAt(HostCenter(), 1 / 1.4);
+        MenuZoomFit.Click += (_, _) => ResetZoom();
+        MenuZoom100.Click += (_, _) => ZoomToActual();
+        ToolHand.Click += (_, _) => SetTool(Tool.Hand);
+        ToolZoom.Click += (_, _) => SetTool(Tool.Zoom);
+        ToolBrush.Click += (_, _) => SetTool(Tool.Brush);
+        ToolCrop.Click += (_, _) => { OpenPanel(PanelTools); SetStatus("Chọn tỉ lệ cắt ở mục “Công cụ”; bật “Cắt thông minh” để app tự giữ vùng nhiều chi tiết."); };
+        BrushToggle.IsCheckedChanged += (_, _) => { if (!_inTool) SetTool(BrushToggle.IsChecked == true ? Tool.Brush : Tool.Hand); };
+        HistCanvas.SizeChanged += (_, _) => DrawHistogram();
+        Loaded += (_, _) => Focus();
+
         SetupZoom();
         PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyLayout(Bounds.Width >= 880); };
 
@@ -171,6 +212,7 @@ public partial class MainView : UserControl
         LocalTone = LocalToneSlider.Value / 100.0,
         SkinSmooth = SkinSlider.Value / 100.0,
         AutoEnhance = AutoEnhanceCheck.IsChecked == true,
+        AutoStrength = AutoStrengthSlider.Value / 100.0,
         Sharpen = SharpenSlider.Value / 100.0,
         Blemish = BlemishSlider.Value / 100.0,
         Studio = StudioSlider.Value / 100.0,
@@ -266,7 +308,7 @@ public partial class MainView : UserControl
         _batchFolder = null;
         _batchFiles = new List<IStorageFile>();
         BatchButton.IsEnabled = false;
-        BatchButton.Content = "Xử lý cả thư mục";
+        BatchButton.Header = "Xử lý cả thư mục";
         await LoadFileAsync(files[0]);
     }
 
@@ -304,7 +346,7 @@ public partial class MainView : UserControl
         oldOriginal?.Dispose();
 
         EmptyHint.IsVisible = false;
-        SaveButton.IsEnabled = true;
+        SaveButton.IsEnabled = MenuSave.IsEnabled = true;
         BrushLayer.IsVisible = _brushOn;
         RedrawStrokes();
         SetStatus($"{fileName} — {img.Width}×{img.Height}");
@@ -319,13 +361,13 @@ public partial class MainView : UserControl
         if (index >= 0) LookList.SelectedIndex = index;
     }
 
-    public void SetAdvancedOpen(bool open) => MainTabs.SelectedIndex = open ? 2 : 0;
+    public void SetAdvancedOpen(bool open) => OpenPanel(open ? PanelQuality : PanelStyle);
 
-    public void SetColorTabOpen(bool open) => MainTabs.SelectedIndex = open ? 1 : 0;
+    public void SetColorTabOpen(bool open) => OpenPanel(open ? PanelColor : PanelStyle);
 
-    public void SetToolsOpen(bool open) => MainTabs.SelectedIndex = open ? 3 : 0;
+    public void SetToolsOpen(bool open) => OpenPanel(open ? PanelTools : PanelStyle);
 
-    public void SetEraseOpen(bool open) => MainTabs.SelectedIndex = open ? 4 : 0;
+    public void SetEraseOpen(bool open) => OpenPanel(open ? PanelErase : PanelStyle);
 
     /// <summary>Bật thử vài công cụ (dùng cho kiểm tra tự động).</summary>
     public void SetToolsForTest(int cropIndex, int frameIndex, string watermark, bool straighten, bool autoEnhance)
@@ -374,7 +416,7 @@ public partial class MainView : UserControl
         _batchFolder = folders[0];
         _batchFiles = files;
         BatchButton.IsEnabled = true;
-        BatchButton.Content = $"Xử lý cả thư mục ({files.Count} ảnh)";
+        BatchButton.Header = $"Xử lý cả thư mục ({files.Count} ảnh)";
         await LoadFileAsync(files[0]);
         SetStatus($"Thư mục có {files.Count} ảnh. Chọn phong cách rồi bấm “Xử lý cả thư mục”.");
     }
@@ -404,9 +446,19 @@ public partial class MainView : UserControl
         BusyBar.IsVisible = true;
         try
         {
-            var result = await Task.Run(() => Pipeline.Run(src, look, opts, adv, tools,
-                strokes.Length > 0 ? BrushMask.Build(strokes, src.Width, src.Height) : null));
+            var (result, notes, hist) = await Task.Run(() =>
+            {
+                var r = Pipeline.Run(src, look, opts, adv, tools,
+                    strokes.Length > 0 ? BrushMask.Build(strokes, src.Width, src.Height) : null);
+                string? n = null;
+                if (adv.AutoEnhance && adv.AutoStrength > 0)
+                    n = "App đã làm:\n• " + string.Join("\n• ", AutoPro.Plan(src).Notes);
+                return (r, n, Histogram(r));
+            });
             if (version != _renderVersion) return;
+            AutoNotes.Text = notes ?? (adv.AutoEnhance ? "Mức tự động đang là 0%." : "Đang tắt.");
+            _hist = hist;
+            DrawHistogram();
             var old = _processedBmp;
             _processedBmp = BitmapConverter.ToBitmap(result);
             ShowCurrent();
@@ -647,6 +699,91 @@ public partial class MainView : UserControl
     }
 
 
+
+    // ---------- Hộp công cụ, bảng điều khiển, biểu đồ sáng ----------
+
+    void OpenPanel(Expander p) => p.IsExpanded = true;
+
+    void SetTool(Tool t)
+    {
+        if (_inTool) return;
+        _inTool = true;
+        try
+        {
+            _tool = t;
+            ToolHand.IsChecked = t == Tool.Hand;
+            ToolZoom.IsChecked = t == Tool.Zoom;
+            ToolBrush.IsChecked = t == Tool.Brush;
+            if ((BrushToggle.IsChecked == true) != (t == Tool.Brush)) BrushToggle.IsChecked = t == Tool.Brush;
+            ToolNameText.Text = t switch { Tool.Zoom => "Kính lúp", Tool.Brush => "Cọ xóa vật nhỏ", _ => "Tay" };
+            ToolHintText.Text = t switch
+            {
+                Tool.Zoom => "Bấm vào ảnh để phóng to, giữ Shift và bấm để thu nhỏ.",
+                Tool.Brush => "Tô lên vật nhỏ cần xóa (dây điện, vết bẩn, người đi ngang). Chỉnh cỡ cọ ở mục “Xóa vật nhỏ”.",
+                _ => "Lăn chuột để phóng to, kéo để di chuyển ảnh.",
+            };
+            if (t == Tool.Brush) OpenPanel(PanelErase);
+        }
+        finally { _inTool = false; }
+    }
+
+    static int[][] Histogram(PixelImage img)
+    {
+        var h = new int[4][];
+        for (int i = 0; i < 4; i++) h[i] = new int[256];
+        var p = img.Rgba;
+        int step = Math.Max(1, (int)Math.Sqrt(img.Width * (long)img.Height / 250_000.0));
+        for (int y = 0; y < img.Height; y += step)
+            for (int x = 0; x < img.Width; x += step)
+            {
+                int i = (y * img.Width + x) * 4;
+                int r = p[i], g = p[i + 1], b = p[i + 2];
+                h[0][(299 * r + 587 * g + 114 * b) / 1000]++;
+                h[1][r]++; h[2][g]++; h[3][b]++;
+            }
+        return h;
+    }
+
+    void DrawHistogram()
+    {
+        HistCanvas.Children.Clear();
+        var hist = _hist;
+        double w = HistCanvas.Bounds.Width, hh = HistCanvas.Bounds.Height;
+        if (hist == null || w < 10 || hh < 10) return;
+        double max = 1;
+        foreach (var ch in hist) for (int i = 1; i < 255; i++) max = Math.Max(max, ch[i]);
+        string[] colors = { "#55ffffff", "#66ff3b3b", "#6600d060", "#664d7cff" };
+        for (int c = 0; c < 4; c++)
+        {
+            var pts = new List<Point> { new(0, hh) };
+            for (int i = 0; i < 256; i++)
+                pts.Add(new Point(i / 255.0 * w, hh - Math.Min(1.0, Math.Sqrt(hist[c][i] / max)) * (hh - 3)));
+            pts.Add(new Point(w, hh));
+            HistCanvas.Children.Add(new Avalonia.Controls.Shapes.Polygon { Points = pts, Fill = new SolidColorBrush(Color.Parse(colors[c])) });
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Source is TextBox) return;
+        bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        switch (e.Key)
+        {
+            case Key.O when ctrl: _ = OpenImageAsync(); e.Handled = true; break;
+            case Key.S when ctrl: if (SaveButton.IsEnabled) _ = SaveAsync(); e.Handled = true; break;
+            case Key.B when ctrl: CompareToggle.IsChecked = !(CompareToggle.IsChecked == true); e.Handled = true; break;
+            case Key.D0 when ctrl: case Key.NumPad0 when ctrl: ResetZoom(); e.Handled = true; break;
+            case Key.D1 when ctrl: case Key.NumPad1 when ctrl: ZoomToActual(); e.Handled = true; break;
+            case Key.OemPlus when ctrl: case Key.Add when ctrl: ZoomAt(HostCenter(), 1.4); e.Handled = true; break;
+            case Key.OemMinus when ctrl: case Key.Subtract when ctrl: ZoomAt(HostCenter(), 1 / 1.4); e.Handled = true; break;
+            case Key.H when !ctrl: SetTool(Tool.Hand); e.Handled = true; break;
+            case Key.Z when !ctrl: SetTool(Tool.Zoom); e.Handled = true; break;
+            case Key.J when !ctrl: SetTool(Tool.Brush); e.Handled = true; break;
+            case Key.C when !ctrl: ToolCrop.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); e.Handled = true; break;
+        }
+    }
+
     // ---------- Đổi nền / làm mờ phông ----------
 
     BackgroundOptions? CurrentBackground()
@@ -771,7 +908,7 @@ public partial class MainView : UserControl
         BgModeCombo.SelectedIndex = modeIndex;
     }
 
-    public void SetBackgroundTabOpen(bool open) => MainTabs.SelectedIndex = open ? 5 : 0;
+    public void SetBackgroundTabOpen(bool open) => OpenPanel(open ? PanelBackground : PanelStyle);
 
     // ---------- Cọ xóa vật nhỏ ----------
 
@@ -958,33 +1095,38 @@ public partial class MainView : UserControl
     {
         if (wide == _wide) return;
         _wide = wide;
-        Root.RowDefinitions.Clear();
-        Root.ColumnDefinitions.Clear();
+        Work.RowDefinitions.Clear();
+        Work.ColumnDefinitions.Clear();
         if (wide)
         {
-            Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            Root.ColumnDefinitions.Add(new ColumnDefinition(410, GridUnitType.Pixel));
-            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
-            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Place(TopBar, 0, 0, 1, 2);
-            Place(PreviewCard, 1, 0, 1, 1);
-            Place(LookList, 2, 0, 1, 1);
-            Place(SidePanel, 1, 1, 2, 1);
+            Work.ColumnDefinitions.Add(new ColumnDefinition(50, GridUnitType.Pixel));
+            Work.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Work.ColumnDefinitions.Add(new ColumnDefinition(400, GridUnitType.Pixel));
+            Place(ToolBoxBar, 0, 0, 1, 1);
+            Place(CanvasArea, 0, 1, 1, 1);
+            Place(SidePanel, 0, 2, 1, 1);
+            ToolBox.Orientation = Avalonia.Layout.Orientation.Vertical;
             SidePanel.Height = double.NaN;
+            SidePanel.BorderThickness = new Thickness(1, 0, 0, 0);
+            HistPanel.IsVisible = true;
+            TitleText.IsVisible = true;
+            ToolHintText.IsVisible = true;
         }
         else
         {
-            Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
-            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Place(TopBar, 0, 0, 1, 1);
-            Place(PreviewCard, 1, 0, 1, 1);
-            Place(LookList, 2, 0, 1, 1);
-            Place(SidePanel, 3, 0, 1, 1);
-            SidePanel.Height = 370;
+            Work.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Work.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Work.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+            Work.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Place(ToolBoxBar, 0, 0, 1, 1);
+            Place(CanvasArea, 1, 0, 1, 1);
+            Place(SidePanel, 2, 0, 1, 1);
+            ToolBox.Orientation = Avalonia.Layout.Orientation.Horizontal;
+            SidePanel.Height = 310;
+            SidePanel.BorderThickness = new Thickness(0, 1, 0, 0);
+            HistPanel.IsVisible = false;
+            TitleText.IsVisible = false;
+            ToolHintText.IsVisible = false;
         }
         ClampPan();
         ApplyZoomTransform();
@@ -1018,6 +1160,12 @@ public partial class MainView : UserControl
         };
         ZoomHost.PointerPressed += (_, e) =>
         {
+            if (_preview != null && _tool == Tool.Zoom && !_pinching && e.GetCurrentPoint(ZoomHost).Properties.IsLeftButtonPressed)
+            {
+                ZoomAt(e.GetPosition(ZoomHost), e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 1 / 1.8 : 1.8);
+                e.Handled = true;
+                return;
+            }
             if (_preview == null || _zoom <= 1.0001 || _pinching) return;
             var props = e.GetCurrentPoint(ZoomHost).Properties;
             bool pan = props.IsMiddleButtonPressed || props.IsRightButtonPressed || (props.IsLeftButtonPressed && !_brushOn);

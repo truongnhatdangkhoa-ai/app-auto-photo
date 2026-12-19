@@ -24,6 +24,14 @@
       <Setter Property="Opacity" Value="0.85" />
       <Setter Property="Margin" Value="0,6,0,0" />
     </Style>
+    <Style Selector="Expander.dock">
+      <Setter Property="Background" Value="#343438" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Menu">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="TabItem">
       <Setter Property="FontSize" Value="14" />
       <Setter Property="Padding" Value="9,8" />

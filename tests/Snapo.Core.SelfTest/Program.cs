@@ -5,6 +5,17 @@ using Snapo.Core;
 //   dotnet run --project tests/Snapo.Core.SelfTest                       -> chạy toàn bộ kiểm tra
 //   dotnet run --project tests/Snapo.Core.SelfTest -- process in.rgba W H look intensity out.rgba [dehaze] [sky:none|enhance|replace] [ref.rgba RW RH]
 if (args.Length > 0 && args[0] == "process") return RawTool.Run(args);
+if (args.Length > 0 && args[0] == "autopro")
+{
+    // autopro in.rgba W H out.rgba [strength]: chạy chế độ tự động chuyên nghiệp, in ra các việc đã làm
+    var src0 = new PixelImage(int.Parse(args[2]), int.Parse(args[3]), File.ReadAllBytes(args[1]));
+    double k = args.Length > 5 ? double.Parse(args[5], System.Globalization.CultureInfo.InvariantCulture) : 1;
+    var plan0 = AutoPro.Plan(src0);
+    Console.WriteLine(string.Join("; ", plan0.Notes) + $" | E={plan0.Grade.Exposure:F2} C={plan0.Grade.Contrast:F2} Sh={plan0.Grade.Shadows:F2} Hi={plan0.Grade.Highlights:F2} T={plan0.Grade.Temperature:F2} Ti={plan0.Grade.Tint:F2} V={plan0.Grade.Vibrance:F2}");
+    var o0 = Pipeline.Run(src0, Looks.Auto, new ProcessOptions { Intensity = 0.0 }, new AdvancedOptions { AutoEnhance = true, AutoStrength = k });
+    File.WriteAllBytes(args[4], o0.Rgba);
+    return 0;
+}
 return SelfTests.Run();
 
 static class RawTool
@@ -431,6 +442,52 @@ static class SelfTests
             var fake = new float[320 * 320]; for (int i = 0; i < fake.Length; i++) fake[i] = 0.2f + 0.5f * (i % 320 > 160 ? 1 : 0);
             var fm = Matting.FromModelOutput(fake);
             Check(fm.Alpha[0] == 0 && fm.Alpha[319] == 255, "kết quả mô hình: kéo giãn về 0..255");
+        }
+
+
+        Console.WriteLine("Tự động chuyên nghiệp");
+        {
+            // cảnh trung tính: nhiều mảng xám / trắng / đen với chút chi tiết
+            PixelImage Neutral(double gain, double r, double g, double b, double contrast = 1.0)
+            {
+                var im = new PixelImage(300, 200); var rnd = new Random(7);
+                for (int y = 0; y < 200; y++) for (int x = 0; x < 300; x++)
+                {
+                    double v = 0.15 + 0.7 * ((x / 30 + y / 25) % 5) / 4.0 + (rnd.NextDouble() - 0.5) * 0.04;
+                    v = 0.5 + (v - 0.5) * contrast; v = Math.Clamp(v * gain, 0, 1);
+                    int i = (y * 300 + x) * 4; im.Rgba[i] = (byte)Math.Clamp(v * r * 255, 0, 255); im.Rgba[i + 1] = (byte)Math.Clamp(v * g * 255, 0, 255); im.Rgba[i + 2] = (byte)Math.Clamp(v * b * 255, 0, 255); im.Rgba[i + 3] = 255;
+                }
+                return im;
+            }
+            double Med(PixelImage im) { var l = new List<double>(); for (int i = 0; i < im.Rgba.Length; i += 16) l.Add(0.299 * im.Rgba[i] + 0.587 * im.Rgba[i + 1] + 0.114 * im.Rgba[i + 2]); l.Sort(); return l[l.Count / 2] / 255; }
+            double RB(PixelImage im) { double r = 0, b = 0; for (int i = 0; i < im.Rgba.Length; i += 4) { r += im.Rgba[i]; b += im.Rgba[i + 2]; } return (b - r) / (b + r); }
+            double Span(PixelImage im) { var l = new List<double>(); for (int i = 0; i < im.Rgba.Length; i += 8) l.Add(0.299 * im.Rgba[i] + 0.587 * im.Rgba[i + 1] + 0.114 * im.Rgba[i + 2]); l.Sort(); return (l[(int)(l.Count * 0.98)] - l[(int)(l.Count * 0.02)]) / 255; }
+            var apAdv = new AdvancedOptions { AutoEnhance = true };
+            var noInt = new ProcessOptions { Intensity = 0 };
+
+            var apDark = Neutral(0.35, 1, 1, 1);
+            var apDarkOut = Pipeline.Run(apDark, Looks.Auto, noInt, apAdv);
+            Check(Med(apDarkOut) > Med(apDark) + 0.08, "tự động: ảnh tối được làm sáng", $"{Med(apDark):F2} → {Med(apDarkOut):F2}");
+
+            var apCold = Neutral(0.9, 0.88, 0.98, 1.1);
+            var apColdOut = Pipeline.Run(apCold, Looks.Auto, noInt, apAdv);
+            Check(AutoPro.Plan(apCold).Grade.Temperature > 0.15 && Math.Abs(RB(apColdOut)) < Math.Abs(RB(apCold)) * 0.8, "tự động: ảnh ngả xanh được cân lại màu", $"{RB(apCold):F3} → {RB(apColdOut):F3}");
+
+            var apFlat = Neutral(1.0, 1, 1, 1, 0.4);
+            var apFlatOut = Pipeline.Run(apFlat, Looks.Auto, noInt, apAdv);
+            Check(Span(apFlatOut) > Span(apFlat) + 0.08, "tự động: ảnh phẳng được tăng tương phản", $"{Span(apFlat):F2} → {Span(apFlatOut):F2}");
+
+            var apOver = Neutral(1.0, 1, 1, 1);
+            var apOver2 = Neutral(1.6, 1, 1, 1);
+            Check(Med(Pipeline.Run(apOver2, Looks.Auto, noInt, apAdv)) < Med(apOver2) - 0.03, "tự động: ảnh dư sáng được giảm bớt", $"{Med(apOver2):F2}");
+
+            var apGood = Neutral(1.0, 1, 1, 1);
+            var apPlan = AutoPro.Plan(apGood);
+            Check(Math.Abs(apPlan.Grade.Exposure) < 0.2 && Math.Abs(apPlan.Grade.Temperature) < 0.1 && apPlan.Grade.Highlights > -0.2, "tự động: ảnh đã đẹp thì chỉ chỉnh nhẹ", $"E={apPlan.Grade.Exposure:F2} T={apPlan.Grade.Temperature:F2}");
+            Check(Pipeline.Run(apDark, Looks.Auto, noInt, new AdvancedOptions { AutoEnhance = true, AutoStrength = 0 }).Rgba.SequenceEqual(Pipeline.Run(apDark, Looks.Auto, noInt, null).Rgba), "tự động: mức 0 thì không chỉnh");
+            var apHalf = AutoPro.Plan(apDark).Scaled(0.5); var apFull = AutoPro.Plan(apDark);
+            Check(Math.Abs(apHalf.Grade.Exposure - apFull.Grade.Exposure * 0.5) < 1e-9, "tự động: kéo thanh mức giảm đúng tỉ lệ");
+            Check(AutoPro.Plan(Landscape(320, 200)).Notes.Count > 0, "tự động: có ghi chú các việc đã làm");
         }
 
         Console.WriteLine("Hiệu năng (ảnh 12 MP)");
