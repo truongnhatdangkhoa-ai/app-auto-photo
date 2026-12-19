@@ -188,6 +188,124 @@ static class SelfTests
         Check(full.Width == src.Width && MeanAbsDiff(full.Rgba, src.Rgba) > 1, "Pipeline chạy đủ các bước");
         Check(Pipeline.Run(src, Looks.Vivid, new ProcessOptions { Intensity = 0 }, new AdvancedOptions { Style = prof }).Rgba.SequenceEqual(src.Rgba), "cường độ 0 → ảnh gốc kể cả khi có ảnh mẫu");
 
+        Console.WriteLine("Công cụ mới: giảm nhiễu, HDR, da, tự gợi ý");
+        var rng = new Random(11);
+        PixelImage Noisy(int nw, int nh, double sigma, int baseL)
+        {
+            var im = new PixelImage(nw, nh);
+            for (int y = 0; y < nh; y++)
+                for (int x = 0; x < nw; x++)
+                {
+                    int i = (y * nw + x) * 4;
+                    double g1 = Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());
+                    for (int c = 0; c < 3; c++) im.Rgba[i + c] = (byte)Math.Clamp(baseL + 20.0 * x / nw + g1 * sigma + c * 2, 0, 255);
+                    im.Rgba[i + 3] = 255;
+                }
+            return im;
+        }
+        var noisy = Noisy(300, 200, 6, 40);
+        double n0 = SceneAdvisor.EstimateNoise(noisy), n1 = SceneAdvisor.EstimateNoise(Denoise.Apply(noisy, 0.8));
+        Check(n0 > 4 && n0 < 8, "ước lượng nhiễu ≈ giá trị thật (σ=6)", $"{n0:F1}");
+        Check(n1 < n0 * 0.6, "giảm nhiễu làm nhiễu giảm hơn 40%", $"{n0:F1} → {n1:F1}");
+        Check(SceneAdvisor.Analyze(noisy).Denoise > 0.3, "ảnh nhiễu tối → gợi ý giảm nhiễu");
+        Check(SceneAdvisor.Analyze(Landscape(300, 200)).Denoise < 0.15, "ảnh sạch → ít giảm nhiễu");
+
+        var back = new PixelImage(200, 100);
+        for (int y = 0; y < 100; y++) for (int x = 0; x < 200; x++) { int i = (y * 200 + x) * 4; byte v = (byte)(x < 100 ? 25 + (x * 7 + y * 3) % 10 : 225 - (x * 5 + y) % 10); back.Rgba[i] = back.Rgba[i + 1] = back.Rgba[i + 2] = v; back.Rgba[i + 3] = 255; }
+        double Mean(PixelImage im, int x0, int x1) { double sm = 0; int cn = 0; for (int y = 0; y < im.Height; y++) for (int x = x0; x < x1; x++) { sm += im.Rgba[(y * im.Width + x) * 4 + 1]; cn++; } return sm / cn; }
+        var toned = LocalTone.Apply(back, 1.0);
+        double gapBefore = Mean(back, 130, 170) - Mean(back, 30, 70), gapAfter = Mean(toned, 130, 170) - Mean(toned, 30, 70);
+        Check(Mean(toned, 30, 70) > Mean(back, 30, 70) + 5 && gapAfter < gapBefore - 20, "HDR nhẹ: nâng vùng tối, giảm chênh sáng", $"{gapBefore:F0} → {gapAfter:F0}");
+        Check(SceneAdvisor.Analyze(back).LocalTone > 0.3, "ảnh ngược sáng → gợi ý HDR");
+
+        var skinTest = new PixelImage(200, 100);
+        for (int y = 0; y < 100; y++)
+            for (int x = 0; x < 200; x++)
+            {
+                int i = (y * 200 + x) * 4; int jit = (int)(rng.NextDouble() * 14 - 7);
+                if (x < 100) { skinTest.Rgba[i] = (byte)(205 + jit); skinTest.Rgba[i + 1] = (byte)(150 + jit); skinTest.Rgba[i + 2] = (byte)(120 + jit); }
+                else { skinTest.Rgba[i] = (byte)(40 + jit); skinTest.Rgba[i + 1] = (byte)(90 + jit); skinTest.Rgba[i + 2] = (byte)(200 + jit); }
+                skinTest.Rgba[i + 3] = 255;
+            }
+        double Var(PixelImage im, int x0, int x1) { double m = Mean(im, x0, x1), q = 0; int cn = 0; for (int y = 10; y < 90; y++) for (int x = x0; x < x1; x++) { double v = im.Rgba[(y * im.Width + x) * 4 + 1] - m; q += v * v; cn++; } return q / cn; }
+        var smoothed = SkinSmooth.Apply(skinTest, 1.0);
+        Check(Var(smoothed, 20, 80) < Var(skinTest, 20, 80) * 0.5, "da: vùng da được làm mịn");
+        Check(Math.Abs(Var(smoothed, 120, 180) - Var(skinTest, 120, 180)) < Var(skinTest, 120, 180) * 0.15, "da: vùng không phải da (xanh) giữ nguyên");
+        Check(SceneAdvisor.Analyze(skinTest).SkinSmooth > 0, "có vùng da → gợi ý làm mịn da");
+
+        Console.WriteLine("Công cụ mới: căn thẳng");
+        var arch = new PixelImage(640, 420);
+        for (int y = 0; y < 420; y++)
+            for (int x = 0; x < 640; x++)
+            {
+                int i = (y * 640 + x) * 4;
+                byte v = y < 210 ? (byte)200 : (byte)70;                       // đường chân trời ngang
+                if (x % 120 >= 40 && x % 120 < 56 && y > 60 && y < 360) v = 20; // vài cột dọc
+                arch.Rgba[i] = arch.Rgba[i + 1] = arch.Rgba[i + 2] = v; arch.Rgba[i + 3] = 255;
+            }
+        var tilted = Straighten.Rotate(arch, 3.0);
+        double tilt = Straighten.DetectTilt(tilted, out double conf);
+        Check(Math.Abs(tilt - 3.0) < 0.8 && conf > 0.35, "phát hiện ảnh nghiêng ≈ 3°", $"tilt={tilt:F2} conf={conf:F2}");
+        var fixedImg = Straighten.Auto(tilted, out double applied);
+        double after = Straighten.DetectTilt(fixedImg, out _);
+        Check(Math.Abs(applied + 3.0) < 0.8 && Math.Abs(after) < 0.8, "tự căn thẳng về ≈ 0°", $"xoay {applied:F2}, còn lại {after:F2}");
+        Check(fixedImg.Width == arch.Width && fixedImg.Height == arch.Height, "căn thẳng giữ nguyên kích thước");
+        var straightAlready = Straighten.Auto(arch, out double noApply);
+        Check(noApply == 0 && ReferenceEquals(straightAlready, arch), "ảnh đã thẳng → không đổi");
+        var rnd = new PixelImage(300, 200); rng.NextBytes(rnd.Rgba); for (int i = 3; i < rnd.Rgba.Length; i += 4) rnd.Rgba[i] = 255;
+        Straighten.Auto(rnd, out double noiseApplied);
+        Check(noiseApplied == 0, "ảnh nhiễu không có đường thẳng → không xoay bừa", $"{noiseApplied:F2}");
+
+        Console.WriteLine("Công cụ mới: cắt, khung, đóng dấu");
+        var wide = Solid(400, 300, 100, 100, 100);
+        Check(Cropper.ToAspect(wide, 1.0, false) is { Width: 300, Height: 300 }, "cắt vuông 1:1");
+        Check(Cropper.ToAspect(wide, 16.0 / 9, false) is { Width: 400, Height: 225 }, "cắt 16:9");
+        Check(Cropper.ToAspect(wide, 0.8, false) is { Width: 240, Height: 300 }, "cắt 4:5");
+        var busy = Solid(400, 300, 100, 100, 100);
+        for (int y = 0; y < 300; y++) for (int x = 300; x < 400; x++) { int i = (y * 400 + x) * 4; byte v = (byte)(((x + y) & 1) == 0 ? 20 : 230); busy.Rgba[i] = v; busy.Rgba[i + 1] = (byte)(v / 2); busy.Rgba[i + 2] = 200; }
+        var smartCrop = Cropper.ToAspect(busy, 1.0, true);
+        Check(smartCrop.Width == 300 && smartCrop.Rgba[(0 * 300 + 299) * 4] == busy.Rgba[(0 * 400 + 399) * 4], "cắt thông minh chọn vùng nhiều chi tiết");
+        var centerCrop = Cropper.ToAspect(busy, 1.0, false);
+        Check(centerCrop.Rgba[(0 * 300 + 299) * 4] == busy.Rgba[(0 * 400 + 349) * 4], "cắt giữa lấy chính giữa ảnh");
+        var pol = Frames.Apply(wide, FrameStyle.Polaroid);
+        Check(pol.Width > wide.Width && pol.Height - wide.Height > pol.Width - wide.Width, "khung Polaroid có viền dưới dày hơn");
+        Check(ReferenceEquals(Frames.Apply(wide, FrameStyle.None), wide) && Frames.Apply(wide, FrameStyle.Black).Rgba[0] < 30, "khung đen / không khung");
+        var stamp = Solid(40, 20, 255, 255, 255);
+        var stamped = Overlay.Apply(Solid(400, 300, 10, 10, 10), stamp, OverlayPosition.BottomRight, 0.25, 1.0);
+        Check(stamped.Rgba[(280 * 400 + 380) * 4] > 200 && stamped.Rgba[0] == 10, "đóng dấu ở góc dưới phải, không đụng chỗ khác");
+        Check(ReferenceEquals(Overlay.Apply(wide, stamp, OverlayPosition.Center, 0.2, 0), wide), "độ đậm 0 → không đóng dấu");
+        var big2 = new PixelImage(100, 50); for (int i = 0; i < big2.Rgba.Length; i += 4) { big2.Rgba[i] = 200; big2.Rgba[i + 3] = 255; }
+        Check(big2.Resized(50, 25) is { Width: 50, Height: 25 } r1 && r1.Rgba[0] == 200 && big2.Resized(200, 100).Rgba[3] == 255, "Resized thu / phóng đúng");
+
+        Console.WriteLine("Công cụ mới: xóa vật nhỏ");
+        var ramp = new PixelImage(200, 120);
+        for (int y = 0; y < 120; y++) for (int x = 0; x < 200; x++) { int i = (y * 200 + x) * 4; ramp.Rgba[i] = (byte)(40 + x); ramp.Rgba[i + 1] = (byte)(60 + y); ramp.Rgba[i + 2] = 120; ramp.Rgba[i + 3] = 255; }
+        var broken = ramp.Clone();
+        var rmask = new byte[200 * 120];
+        for (int y = 50; y < 58; y++) for (int x = 90; x < 100; x++) { rmask[y * 200 + x] = 255; broken.Rgba[(y * 200 + x) * 4] = 255; broken.Rgba[(y * 200 + x) * 4 + 1] = 0; }
+        for (int x = 0; x < 200; x++) { rmask[20 * 200 + x] = 255; broken.Rgba[(20 * 200 + x) * 4] = 0; broken.Rgba[(20 * 200 + x) * 4 + 1] = 255; }
+        var healed = Inpaint.Remove(broken, rmask);
+        int worst = 0;
+        foreach (var (px, py) in new[] { (94, 53), (91, 51), (98, 56), (30, 20), (100, 20), (170, 20) })
+        {
+            int idx = (py * 200 + px) * 4;
+            worst = Math.Max(worst, Math.Max(Math.Abs(healed.Rgba[idx] - ramp.Rgba[idx]), Math.Abs(healed.Rgba[idx + 1] - ramp.Rgba[idx + 1])));
+        }
+        Check(worst <= 8, "xóa khối và dây: màu vá khớp nền", $"lệch lớn nhất {worst}");
+        Check(healed.Rgba[(100 * 200 + 20) * 4] == ramp.Rgba[(100 * 200 + 20) * 4], "vùng ngoài mặt nạ không bị đổi");
+        Check(ReferenceEquals(Inpaint.Remove(ramp, new byte[200 * 120]), ramp), "mặt nạ trống → không đổi");
+        var up = MaskOps.Resize(rmask, 200, 120, 400, 240);
+        Check(up.Length == 400 * 240 && up[(2 * 20) * 400 + 10] == 255, "đổi kích thước mặt nạ theo ảnh gốc");
+
+        Console.WriteLine("Chuỗi xử lý với công cụ mới");
+        var toolsFull = Pipeline.Run(broken, Looks.Vivid, null,
+            new AdvancedOptions { AutoEnhance = true, Denoise = 0.3, LocalTone = 0.3, SkinSmooth = 0.4 },
+            new ToolOptions { CropAspect = 1.0, Frame = FrameStyle.WhiteThin, Watermark = stamp }, rmask);
+        Check(toolsFull.Width > 100 && toolsFull.Height > 100 && Math.Abs(toolsFull.Width - toolsFull.Height) <= 2, "Pipeline: xóa → cắt vuông → khung → dấu");
+        var advOnly = Pipeline.Run(src, Looks.Vivid, null, new AdvancedOptions { AutoEnhance = true });
+        Check(advOnly.Width == src.Width && advOnly.Height == src.Height, "Pipeline: tự động nâng cao giữ kích thước");
+        Check(new ToolOptions().IsEmpty && new AdvancedOptions().IsEmpty && !new ToolOptions { Straighten = true }.IsEmpty, "cờ IsEmpty đúng");
+
         Console.WriteLine("Hiệu năng (ảnh 12 MP)");
         var huge = Landscape(4000, 3000);
         var sw = Stopwatch.StartNew();
@@ -196,8 +314,12 @@ static class SelfTests
         sw.Restart();
         Pipeline.Run(huge, Looks.Landscape, null, new AdvancedOptions { Dehaze = 0.6, Sky = SkyMode.Replace, Style = prof });
         long t2 = sw.ElapsedMilliseconds;
-        Console.WriteLine($"       cinematic: {t1} ms, đầy đủ nâng cao: {t2} ms (CPU {Environment.ProcessorCount} nhân)");
-        Check(t1 < 30000 && t2 < 90000, "thời gian chấp nhận được");
+        sw.Restart();
+        Pipeline.Run(huge, Looks.Vivid, null, new AdvancedOptions { Denoise = 0.8, LocalTone = 0.6, SkinSmooth = 0.5, AutoEnhance = true },
+            new ToolOptions { Straighten = true, CropAspect = 0.8, Frame = FrameStyle.WhiteThin });
+        long t3 = sw.ElapsedMilliseconds;
+        Console.WriteLine($"       cinematic: {t1} ms, đầy đủ nâng cao: {t2} ms, công cụ mới: {t3} ms (CPU {Environment.ProcessorCount} nhân)");
+        Check(t1 < 30000 && t2 < 90000 && t3 < 120000, "thời gian chấp nhận được");
 
         Console.WriteLine($"\nKết quả: {passed} đạt, {failed} lỗi");
         return failed == 0 ? 0 : 1;
