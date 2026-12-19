@@ -130,21 +130,7 @@ public partial class MainView : UserControl
             SetStatus($"Đang mở {file.Name}...");
             await using var stream = await file.OpenReadAsync();
             var img = await Task.Run(() => ImageCodec.Load(stream));
-
-            _full = img;
-            _preview = img.Downscale(PreviewSide);
-            _thumbSource = img.Downscale(ThumbSide);
-            _fileName = Path.GetFileNameWithoutExtension(file.Name);
-
-            var oldOriginal = _originalBmp;
-            _originalBmp = BitmapConverter.ToBitmap(_preview);
-            oldOriginal?.Dispose();
-
-            EmptyHint.IsVisible = false;
-            SaveButton.IsEnabled = true;
-            SetStatus($"{file.Name} — {img.Width}×{img.Height}");
-            StartThumbnails();
-            await RenderPreviewAsync();
+            await LoadImageAsync(img, file.Name);
         }
         catch (Exception ex)
         {
@@ -152,6 +138,34 @@ public partial class MainView : UserControl
             SetStatus("Không mở được ảnh: " + ex.Message);
         }
     }
+
+    /// <summary>Đưa một ảnh đã giải mã vào màn hình chỉnh sửa (cũng dùng cho kiểm tra tự động).</summary>
+    public async Task LoadImageAsync(PixelImage img, string fileName)
+    {
+        _full = img;
+        _preview = img.Downscale(PreviewSide);
+        _thumbSource = img.Downscale(ThumbSide);
+        _fileName = Path.GetFileNameWithoutExtension(fileName);
+
+        var oldOriginal = _originalBmp;
+        _originalBmp = BitmapConverter.ToBitmap(_preview);
+        oldOriginal?.Dispose();
+
+        EmptyHint.IsVisible = false;
+        SaveButton.IsEnabled = true;
+        SetStatus($"{fileName} — {img.Width}×{img.Height}");
+        StartThumbnails();
+        await RenderPreviewAsync();
+    }
+
+    /// <summary>Chọn phong cách theo mã (dùng cho kiểm tra tự động).</summary>
+    public void SelectLook(string id)
+    {
+        int index = _items.FindIndex(i => i.Look.Id == id);
+        if (index >= 0) LookList.SelectedIndex = index;
+    }
+
+    public void SetAdvancedOpen(bool open) => AdvancedExpander.IsExpanded = open;
 
     async Task OpenFolderAsync()
     {
