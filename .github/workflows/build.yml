@@ -50,8 +50,16 @@ jobs:
           KS="$RUNNER_TEMP/snapo-ci.keystore"
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; then
             echo "Dùng khóa ký cố định từ GitHub Secrets (cho phép cập nhật đè trên Android)."
-            echo "$KS_B64" | base64 -d > "$KS"
+            # Bỏ dòng tiêu đề (-----BEGIN...), xuống dòng kiểu Windows và khoảng trắng trước khi giải mã
+            printf '%s' "$KS_B64" | grep -v '^-----' | tr -d '\r\n\t ' | base64 -d > "$KS" || {
+              echo "::error::Secret ANDROID_KEYSTORE_BASE64 không phải chuỗi base64 hợp lệ. Hãy tạo lại bằng: base64 -w0 snapo.keystore (Linux/macOS/Git Bash) hoặc PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes('snapo.keystore'))"
+              exit 1
+            }
             PW="$KS_PASS"; ALIAS="$KS_ALIAS"; KPW="${KS_KEY_PASS:-$KS_PASS}"
+            keytool -list -keystore "$KS" -storepass "$PW" -alias "$ALIAS" >/dev/null 2>&1 || {
+              echo "::error::Không mở được khóa ký: sai mật khẩu (ANDROID_KEYSTORE_PASSWORD), sai tên khóa (ANDROID_KEY_ALIAS) hoặc file khóa hỏng. Kiểm tra lại 3 secret."
+              exit 1
+            }
           else
             echo "::warning::Chưa cài secret khóa ký: APK dùng khóa tạm, Android sẽ không cho cập nhật đè bản cũ."
             PW="$(openssl rand -hex 16)"
