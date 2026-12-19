@@ -112,15 +112,6 @@ jobs:
           name: SnapoPhoto-win-x64
           path: SnapoPhoto-win-x64.zip
 
-      - name: Phát hành (khi gắn tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" SnapoPhoto-win-x64.zip \
-            --title "Snapo Photo $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
-
       - name: Đẩy ảnh chụp lên nhánh ci-shots để xem lại
         if: always() && github.event_name != 'workflow_dispatch'
         continue-on-error: true
@@ -136,3 +127,24 @@ jobs:
           git add -A
           git commit -q -m "Ảnh chụp giao diện từ CI ($GITHUB_SHA)"
           git push -f origin ci-shots
+
+  release:
+    name: Phát hành (khi có tag v*)
+    needs: [windows, android]
+    if: startsWith(github.ref, 'refs/tags/v') && always() && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: SnapoPhoto-*
+          path: dist
+          merge-multiple: true
+      - name: Tạo release và đính kèm file cài đặt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -la dist
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Snapo Photo $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md

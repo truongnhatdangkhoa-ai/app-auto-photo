@@ -16,7 +16,9 @@ Chỉnh ảnh tự động nhiều phong cách cho người **không biết gì 
 
 ## Tải về
 
-Vào trang [Releases](../../releases), tải `SnapoPhoto-win-x64.zip`, giải nén và chạy `SnapoPhoto.exe`. Không cần cài thêm gì.
+- **Windows:** vào trang [Releases](../../releases), tải `SnapoPhoto-win-x64.zip`, giải nén và chạy `SnapoPhoto.exe`. Không cần cài thêm gì.
+- **Android:** tải `SnapoPhoto-android.apk` cũng ở trang Releases, mở file trên điện thoại và cho phép cài từ nguồn này.
+- Chưa có release? Vào tab **Actions**, mở lần chạy `build` mới nhất trên nhánh `main` và tải file ở mục *Artifacts*.
 
 ## Cấu trúc mã nguồn
 
@@ -26,6 +28,7 @@ src/Snapo.Core       Bộ xử lý ảnh thuần C# (không phụ thuộc thư v
 src/Snapo.Imaging    Đọc / ghi ảnh bằng SkiaSharp (JPEG, PNG, BMP, WebP, xoay theo EXIF)
 src/Snapo.App        Giao diện Avalonia dùng chung cho Windows và Android
 src/Snapo.Desktop    App Windows
+src/Snapo.Android    App Android (cùng giao diện với bản Windows)
 tests/               Bộ kiểm tra tự động cho Core
 ```
 
@@ -37,6 +40,11 @@ Cần [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 dotnet run --project tests/Snapo.Core.SelfTest -c Release   # chạy kiểm tra bộ xử lý ảnh
 dotnet run --project src/Snapo.Desktop -c Release           # chạy app
 ```
+
+## Phát hành bản mới
+
+Đẩy một tag phiên bản (ví dụ `git tag v1.0.0 && git push origin v1.0.0`). GitHub Actions sẽ build, kiểm tra và
+tự tạo release kèm file `.zip` cho Windows và `.apk` cho Android.
 
 ## Thêm một phong cách mới
 
