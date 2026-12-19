@@ -46,6 +46,11 @@ public partial class MainView : UserControl
     List<(double U, double V)>? _currentPoints;
     Avalonia.Controls.Shapes.Polyline? _currentLine;
     bool _brushOn;
+    PixelImage? _orig0;
+    readonly List<PixelImage> _undoFull = new();
+    int[]? _pLabels; int _pW, _pH;
+    readonly HashSet<int> _pSel = new();
+    bool _pickPeople, _findingPeople;
     int _previewSide = PreviewSide, _resTicket;
     double _zoom = 1, _panX, _panY, _panX0, _panY0, _pinchStartZoom;
     bool _panning, _pinching, _wide;
@@ -118,6 +123,9 @@ public partial class MainView : UserControl
         HookSlider(BgBlurSlider, BgBlurValue, "%", () => _matte != null && BgModeCombo.SelectedIndex == 1);
         HookSlider(BgSoftSlider, BgSoftValue, "%", () => _matte != null && BgModeCombo.SelectedIndex > 0);
         LogoClearButton.Click += (_, _) => ClearLogo();
+        PersonFindButton.Click += async (_, _) => await FindPeopleAsync();
+        PersonRemoveButton.Click += async (_, _) => await RemoveSelectedAsync();
+        PersonUndoButton.Click += (_, _) => UndoRemoval();
         BrushToggle.IsCheckedChanged += (_, _) => SetBrushMode(BrushToggle.IsChecked == true);
         BrushUndoButton.Click += (_, _) => UndoStroke();
         BrushClearButton.Click += (_, _) => ClearStrokes();
@@ -333,6 +341,10 @@ public partial class MainView : UserControl
     public async Task LoadImageAsync(PixelImage img, string fileName)
     {
         _full = img;
+        _orig0 = img;
+        _undoFull.Clear();
+        PersonUndoButton.IsEnabled = false;
+        ClearPeople();
         ResetBackground();
         if (_strokes.Count > 0) { _strokes.Clear(); BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = false; }
         _previewSide = PreviewSide;
@@ -344,10 +356,11 @@ public partial class MainView : UserControl
         var oldOriginal = _originalBmp;
         _originalBmp = BitmapConverter.ToBitmap(_preview);
         oldOriginal?.Dispose();
+        PersonFindButton.IsEnabled = true;
 
         EmptyHint.IsVisible = false;
         SaveButton.IsEnabled = MenuSave.IsEnabled = true;
-        BrushLayer.IsVisible = _brushOn;
+        BrushLayer.IsVisible = _brushOn || _pickPeople;
         RedrawStrokes();
         SetStatus($"{fileName} — {img.Width}×{img.Height}");
         StartThumbnails();
@@ -777,6 +790,7 @@ public partial class MainView : UserControl
             case Key.D1 when ctrl: case Key.NumPad1 when ctrl: ZoomToActual(); e.Handled = true; break;
             case Key.OemPlus when ctrl: case Key.Add when ctrl: ZoomAt(HostCenter(), 1.4); e.Handled = true; break;
             case Key.OemMinus when ctrl: case Key.Subtract when ctrl: ZoomAt(HostCenter(), 1 / 1.4); e.Handled = true; break;
+            case Key.Z when ctrl: if (PersonUndoButton.IsEnabled) UndoRemoval(); e.Handled = true; break;
             case Key.H when !ctrl: SetTool(Tool.Hand); e.Handled = true; break;
             case Key.Z when !ctrl: SetTool(Tool.Zoom); e.Handled = true; break;
             case Key.J when !ctrl: SetTool(Tool.Brush); e.Handled = true; break;
@@ -910,12 +924,198 @@ public partial class MainView : UserControl
 
     public void SetBackgroundTabOpen(bool open) => OpenPanel(open ? PanelBackground : PanelStyle);
 
+
+    // ---------- Xóa người / vật lớn ----------
+
+    void ClearPeople()
+    {
+        _pLabels = null; _pSel.Clear(); _pickPeople = false;
+        PersonRemoveButton.IsEnabled = false;
+        PersonStatus.Text = "Bấm “Tìm người trong ảnh” để bắt đầu.";
+        BrushLayer.IsVisible = _brushOn && _preview != null;
+    }
+
+    void AddPeopleOverlay()
+    {
+        if (_pLabels == null || _pSel.Count == 0 || _preview == null) return;
+        var bmp = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(_pW, _pH), new Vector(96, 96),
+            Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        using (var fb = bmp.Lock())
+        {
+            var row = new byte[_pW * 4];
+            for (int y = 0; y < _pH; y++)
+            {
+                for (int x = 0; x < _pW; x++)
+                {
+                    bool on = _pLabels[y * _pW + x] != 0 && _pSel.Contains(_pLabels[y * _pW + x]);
+                    int o = x * 4;
+                    row[o] = 0; row[o + 1] = 0; row[o + 2] = (byte)(on ? 120 : 0); row[o + 3] = (byte)(on ? 120 : 0);
+                }
+                System.Runtime.InteropServices.Marshal.Copy(row, 0, IntPtr.Add(fb.Address, y * fb.RowBytes), row.Length);
+            }
+        }
+        var r = ImageRect();
+        var img = new Image { Source = bmp, Width = r.Width, Height = r.Height, Stretch = Avalonia.Media.Stretch.Fill, IsHitTestVisible = false };
+        Canvas.SetLeft(img, r.X); Canvas.SetTop(img, r.Y);
+        BrushLayer.Children.Add(img);
+    }
+
+    async Task FindPeopleAsync()
+    {
+        var full = _full;
+        if (full == null || _findingPeople) return;
+        _findingPeople = true;
+        PersonFindButton.IsEnabled = false;
+        try
+        {
+            if (!PersonService.IsModelReady)
+            {
+                PersonProgress.IsVisible = true; PersonProgress.IsIndeterminate = false; PersonProgress.Value = 0;
+                PersonStatus.Text = "Đang tải mô hình AI lần đầu (khoảng 176 MB), cần có mạng...";
+                var progress = new Progress<double>(p =>
+                {
+                    PersonProgress.Value = p;
+                    PersonStatus.Text = $"Đang tải mô hình AI: {(int)(p * 100)}%";
+                });
+                await PersonService.EnsureModelAsync(progress, CancellationToken.None);
+            }
+            PersonProgress.IsVisible = true; PersonProgress.IsIndeterminate = true;
+            PersonStatus.Text = "Đang tìm người trong ảnh...";
+            var small = full.Downscale(1024);
+            var mask = await Task.Run(() => PersonService.FindPeople(small));
+            if (!ReferenceEquals(full, _full)) return;
+            int minArea = Math.Max(40, small.Width * small.Height / 500);
+            var labels = Regions.Label(mask, small.Width, small.Height, minArea, out int count);
+            _pLabels = labels; _pW = small.Width; _pH = small.Height; _pSel.Clear();
+            if (count == 0)
+            {
+                _pLabels = null;
+                PersonStatus.Text = "Không thấy người nào đủ rõ trong ảnh. Có thể tô bằng cọ để xóa vật nhỏ.";
+            }
+            else
+            {
+                _pickPeople = true;
+                if (BrushToggle.IsChecked == true) BrushToggle.IsChecked = false;
+                BrushLayer.IsVisible = true;
+                PersonStatus.Text = $"Tìm thấy {count} người/vùng. Bấm vào người muốn xóa trên ảnh.";
+            }
+            RedrawStrokes();
+        }
+        catch (Exception ex)
+        {
+            PersonStatus.Text = "Không tìm được: " + ex.Message;
+        }
+        finally
+        {
+            PersonProgress.IsVisible = false;
+            _findingPeople = false;
+            PersonFindButton.IsEnabled = _full != null;
+        }
+    }
+
+    async Task RemoveSelectedAsync()
+    {
+        var full = _full;
+        if (full == null || _busyBatch) return;
+        bool withBrush = PersonWithBrush.IsChecked == true && _strokes.Count > 0;
+        if (_pSel.Count == 0 && !withBrush) return;
+        var strokes = _strokes.ToArray();
+        byte[]? pm = null;
+        if (_pLabels != null && _pSel.Count > 0)
+        {
+            var small = Regions.Extract(_pLabels, _pSel);
+            small = MaskOps.Dilate(small, _pW, _pH, Math.Max(2, Math.Max(_pW, _pH) / 250));   // lấy luôn viền / bóng sát người
+            pm = MaskOps.Resize(small, _pW, _pH, full.Width, full.Height);
+        }
+        PersonRemoveButton.IsEnabled = false; PersonFindButton.IsEnabled = false;
+        BusyBar.IsVisible = true;
+        PersonStatus.Text = "Đang xóa và điền nền...";
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                var mask = pm ?? new byte[full.Width * full.Height];
+                if (withBrush)
+                {
+                    var bm = BrushMask.Build(strokes, full.Width, full.Height);
+                    for (int i = 0; i < mask.Length; i++) if (bm[i] > 127) mask[i] = 255;
+                }
+                return PatchInpaint.Remove(full, mask);
+            });
+            if (!ReferenceEquals(full, _full)) return;
+            _undoFull.Add(full);
+            if (_undoFull.Count > 3) _undoFull.RemoveAt(0);
+            ApplyNewFull(result);
+            PersonUndoButton.IsEnabled = true;
+            PersonStatus.Text = "Đã xóa. Nếu chưa ưng ý bấm “Hoàn tác”, hoặc tô thêm bằng cọ để sửa chỗ còn sót.";
+        }
+        catch (Exception ex)
+        {
+            PersonStatus.Text = "Không xóa được: " + ex.Message;
+            PersonRemoveButton.IsEnabled = _pSel.Count > 0;
+        }
+        finally
+        {
+            BusyBar.IsVisible = false;
+            PersonFindButton.IsEnabled = _full != null;
+        }
+    }
+
+    void UndoRemoval()
+    {
+        if (_undoFull.Count == 0) return;
+        var prev = _undoFull[^1];
+        _undoFull.RemoveAt(_undoFull.Count - 1);
+        ApplyNewFull(prev);
+        PersonUndoButton.IsEnabled = _undoFull.Count > 0;
+        PersonStatus.Text = "Đã hoàn tác.";
+    }
+
+    /// <summary>Thay ảnh gốc đang chỉnh bằng một ảnh mới (sau khi xóa / hoàn tác), giữ nguyên ảnh gốc thật để so sánh.</summary>
+    void ApplyNewFull(PixelImage img)
+    {
+        _full = img;
+        ClearPeople();
+        ResetBackground();
+        if (_strokes.Count > 0) { _strokes.Clear(); BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = false; }
+        _preview = img.Downscale(_previewSide);
+        _thumbSource = img.Downscale(ThumbSide);
+        var old = _originalBmp;
+        _originalBmp = BitmapConverter.ToBitmap(_orig0 != null ? _orig0.Downscale(_previewSide) : _preview);
+        ShowCurrent();
+        old?.Dispose();
+        RedrawStrokes();
+        StartThumbnails();
+        ScheduleRender();
+    }
+
+    /// <summary>Chọn thử người theo toạ độ chuẩn hoá bằng mặt nạ cho sẵn (dùng cho kiểm tra tự động).</summary>
+    public void SetPeopleForTest(byte[] mask, int w, int h, params (double U, double V)[] clicks)
+    {
+        _pLabels = Regions.Label(mask, w, h, 20, out _); _pW = w; _pH = h; _pSel.Clear(); _pickPeople = true;
+        BrushLayer.IsVisible = true;
+        foreach (var c in clicks)
+        {
+            int id = Regions.FindAt(_pLabels, w, h, (int)(c.U * w), (int)(c.V * h), 6);
+            if (id != 0) _pSel.Add(id);
+        }
+        PersonRemoveButton.IsEnabled = _pSel.Count > 0;
+        RedrawStrokes();
+    }
+
+    /// <summary>Xóa phần đã chọn rồi chờ xong (dùng cho kiểm tra tự động).</summary>
+    public Task RemoveSelectedForTest() => RemoveSelectedAsync();
+
+    public int UndoDepthForTest => _undoFull.Count;
+
+    public void SetEraseForTest() => OpenPanel(PanelErase);
+
     // ---------- Cọ xóa vật nhỏ ----------
 
     void SetBrushMode(bool on)
     {
         _brushOn = on;
-        BrushLayer.IsVisible = on && _preview != null;
+        BrushLayer.IsVisible = (on || _pickPeople) && _preview != null;
         if (on) RedrawStrokes();
         ScheduleRender();
         if (on) SetStatus("Tô lên vật cần xóa. Khi tắt cọ, ảnh sẽ hiện đủ công cụ cắt / khung / dấu.");
@@ -970,10 +1170,24 @@ public partial class MainView : UserControl
             if (s.Points.Count == 1) AddLinePoint(line, s.Points[0]);
             BrushLayer.Children.Add(line);
         }
+        AddPeopleOverlay();
     }
 
     void OnBrushPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (_pickPeople && !_brushOn && _preview != null && _pLabels != null)
+        {
+            if (!e.GetCurrentPoint(BrushLayer).Properties.IsLeftButtonPressed) return;
+            var puv = ToUv(e.GetPosition(BrushLayer));
+            if (puv == null) return;
+            int id = Regions.FindAt(_pLabels, _pW, _pH, (int)(puv.Value.U * _pW), (int)(puv.Value.V * _pH), Math.Max(6, Math.Max(_pW, _pH) / 40));
+            if (id != 0 && !_pSel.Remove(id)) _pSel.Add(id);
+            PersonRemoveButton.IsEnabled = _pSel.Count > 0 || _strokes.Count > 0 && PersonWithBrush.IsChecked == true;
+            PersonStatus.Text = _pSel.Count > 0 ? $"Đã chọn {_pSel.Count} người. Bấm “Xóa phần đã chọn” khi sẵn sàng." : "Chưa chọn ai — bấm thẳng vào người cần xóa.";
+            RedrawStrokes();
+            e.Handled = true;
+            return;
+        }
         if (!_brushOn || _preview == null) return;
         if (!e.GetCurrentPoint(BrushLayer).Properties.IsLeftButtonPressed) return;
         var uv = ToUv(e.GetPosition(BrushLayer));
@@ -1276,7 +1490,7 @@ public partial class MainView : UserControl
         if (Math.Max(full.Width, full.Height) <= PreviewSide) return;
         _preview = full.Downscale(want);
         var old = _originalBmp;
-        _originalBmp = BitmapConverter.ToBitmap(_preview);
+        _originalBmp = BitmapConverter.ToBitmap(_orig0 != null ? _orig0.Downscale(want) : _preview);
         ShowCurrent();
         old?.Dispose();
         ScheduleRender();

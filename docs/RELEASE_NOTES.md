@@ -1,3 +1,14 @@
+## Snapo Photo 1.6.0
+
+- **Xóa người lọt vào ảnh:** mở bảng “Xóa người / vật”, bấm “Tìm người trong ảnh” (AI chạy ngay trên máy, lần đầu tải mô hình khoảng 176 MB), bấm vào người muốn xóa (có thể chọn nhiều người, bấm lại để bỏ chọn) rồi bấm “Xóa phần đã chọn”. Chỗ trống được tự điền theo nền xung quanh bằng thuật toán ghép mảnh (PatchMatch) nên giữ được hoa văn cỏ, cát, nước, lá... thay vì nhòe như trước. Có “Hoàn tác” (Ctrl+Z, nhớ 3 bước); “So sánh ảnh gốc” vẫn cho xem ảnh trước khi xóa.
+- Cọ xóa vật nhỏ cũng dùng thuật toán điền mới; có thể xóa cùng lúc phần chọn bằng AI và các nét cọ.
+
+### Giới hạn cần biết
+- Đẹp nhất khi nền có hoa văn (cỏ, cát, biển, tán lá, bầu trời). Nền có đường thẳng rõ nét (tòa nhà, hàng rào, mép bàn) có thể bị lệch hoặc đứt đoạn; người đứng che chủ thể chính thì phần bị che không thể “đoán” đúng.
+- Bóng đổ của người trên mặt đất có thể còn sót lại; hãy tô thêm bằng cọ rồi xóa tiếp.
+- Những người đứng sát nhau được tính là một vùng và sẽ bị chọn / xóa cùng nhau.
+- Xóa người là bước thay đổi ảnh thật (không phải bộ lọc), nên hãy xóa trước khi chỉnh màu; đổi nền (tab “Đổi nền”) sẽ phải tách lại sau mỗi lần xóa.
+
 ## Snapo Photo 1.5.0
 
 - **Giao diện kiểu Photoshop:** thanh menu (Tệp, Chỉnh sửa, Ảnh, Xem, Trợ giúp), hộp công cụ bên trái (Tay, Kính lúp, Cọ xóa vật, Cắt, So sánh), thanh tùy chọn, các bảng bên phải thu gọn được (Tự động, Phong cách, Màu sắc, Chất lượng, Công cụ, Đổi nền, Xóa vật nhỏ), biểu đồ sáng và thanh trạng thái có phóng to. Có phím tắt: Ctrl+O mở, Ctrl+S lưu, Ctrl+B so sánh, H / Z / J / C chọn công cụ, Ctrl+0 và Ctrl+1 phóng to.
