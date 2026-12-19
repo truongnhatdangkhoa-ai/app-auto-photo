@@ -36,6 +36,9 @@ public partial class MainView : UserControl
     List<(double U, double V)>? _currentPoints;
     Avalonia.Controls.Shapes.Polyline? _currentLine;
     bool _brushOn;
+    UpdateInfo? _update;
+    CancellationTokenSource? _updateCts;
+    bool _updating;
     int _renderVersion, _thumbVersion, _scheduleVersion;
     bool _ready, _busyBatch;
 
@@ -104,6 +107,16 @@ public partial class MainView : UserControl
         BatchCancelButton.Click += (_, _) => _batchCts?.Cancel();
         StyleButton.Click += async (_, _) => await PickStyleAsync();
         StyleClearButton.Click += (_, _) => ClearStyle();
+
+        CheckUpdateButton.Click += async (_, _) => await CheckUpdateAsync(false);
+        UpdateButton.Click += async (_, _) => await InstallUpdateAsync();
+        UpdateLaterButton.Click += (_, _) => { _updateCts?.Cancel(); UpdatePanel.IsVisible = false; };
+        CheckUpdateButton.IsVisible = UpdateService.Platform != null;
+        Loaded += async (_, _) =>
+        {
+            CheckUpdateButton.IsVisible = UpdateService.Platform != null;
+            if (UpdateService.Platform != null) await CheckUpdateAsync(true);
+        };
 
         _ready = true;
     }
@@ -684,5 +697,70 @@ public partial class MainView : UserControl
         BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = false;
         RedrawStrokes();
         ScheduleRender();
+    }
+
+    // ---------- Cập nhật trực tiếp từ GitHub ----------
+
+    async Task CheckUpdateAsync(bool silent)
+    {
+        if (UpdateService.Platform == null || _updating) return;
+        try
+        {
+            if (!silent) SetStatus("Đang kiểm tra bản mới...");
+            var info = await UpdateService.CheckAsync();
+            if (info == null)
+            {
+                if (!silent) SetStatus($"Bạn đang dùng bản mới nhất ({UpdateService.CurrentVersionText}).");
+                return;
+            }
+            _update = info;
+            string size = info.Size > 0 ? $" ({info.Size / 1048576.0:F0} MB)" : "";
+            UpdateText.Text = $"Có bản mới {info.Tag}{size}. Bạn đang dùng {UpdateService.CurrentVersionText}.";
+            UpdateButton.IsEnabled = true;
+            UpdateProgress.IsVisible = false;
+            UpdatePanel.IsVisible = true;
+        }
+        catch (Exception ex)
+        {
+            if (!silent) SetStatus("Không kiểm tra được cập nhật (có mạng không?): " + ex.Message);
+        }
+    }
+
+    async Task InstallUpdateAsync()
+    {
+        var info = _update;
+        var platform = UpdateService.Platform;
+        if (info == null || platform == null || _updating) return;
+        if (_busyBatch)
+        {
+            SetStatus("Đang xử lý hàng loạt, hãy đợi xong rồi cập nhật.");
+            return;
+        }
+        _updating = true;
+        _updateCts = new CancellationTokenSource();
+        UpdateButton.IsEnabled = false;
+        UpdateProgress.Value = 0;
+        UpdateProgress.IsVisible = true;
+        try
+        {
+            UpdateText.Text = $"Đang tải {info.Tag}...";
+            var file = await UpdateService.DownloadAsync(info, new Progress<double>(p => UpdateProgress.Value = p), _updateCts.Token);
+            UpdateText.Text = "Đang cài đặt...";
+            UpdateText.Text = await platform.ApplyAsync(file);
+        }
+        catch (OperationCanceledException)
+        {
+            UpdatePanel.IsVisible = false;
+        }
+        catch (Exception ex)
+        {
+            UpdateText.Text = "Cập nhật không thành công: " + ex.Message + $"\nBạn có thể tải thủ công tại trang Releases: {UpdateService.ReleasesPage}";
+        }
+        finally
+        {
+            _updating = false;
+            UpdateButton.IsEnabled = true;
+            UpdateProgress.IsVisible = false;
+        }
     }
 }
