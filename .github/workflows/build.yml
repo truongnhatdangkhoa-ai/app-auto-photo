@@ -150,9 +150,9 @@ jobs:
           git push -f origin ci-shots
 
   release:
-    name: Phát hành (khi có tag v*)
+    name: Phát hành (tự động khi gộp vào main có số phiên bản mới, hoặc khi có tag v*)
     needs: [windows, android]
-    if: startsWith(github.ref, 'refs/tags/v') && always() && needs.windows.result == 'success'
+    if: always() && needs.windows.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.android.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -162,22 +162,28 @@ jobs:
           pattern: SnapoPhoto-*
           path: dist
           merge-multiple: true
-      - name: Kiểm tra tag khớp số phiên bản trong Directory.Build.props
+      - name: Xác định tag phát hành
+        id: tag
         run: |
           V="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)"
-          if [ "$GITHUB_REF_NAME" != "v$V" ]; then
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$V" ]; then
             echo "::error::Tag $GITHUB_REF_NAME không khớp Version $V trong Directory.Build.props. Sửa số phiên bản rồi đẩy lại tag, nếu không tính năng tự cập nhật sẽ báo sai."
             exit 1
           fi
+          echo "name=v$V" >> "$GITHUB_OUTPUT"
       - name: Tạo release và đính kèm file cài đặt
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          TAG="${{ steps.tag.outputs.name }}"
           ls -la dist
-          # Nếu bạn đã tạo Release trên trang web GitHub (kèm tag) thì chỉ đính kèm file; chưa có thì tạo mới.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+              gh release upload "$TAG" dist/* --clobber
+            else
+              echo "Bản $TAG đã được phát hành, bỏ qua. Muốn ra bản mới thì tăng Version và VersionCode trong Directory.Build.props."
+            fi
           else
-            gh release create "$GITHUB_REF_NAME" dist/* \
-              --title "Snapo Photo $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
+              --title "Snapo Photo $TAG" --notes-file docs/RELEASE_NOTES.md
           fi
