@@ -1,3 +1,13 @@
+## Snapo Photo 1.4.0
+
+- **Đổi nền và làm mờ phông (AI chạy ngay trên máy):** tab “Đổi nền” tách người / vật chính khỏi nền, rồi bạn chọn làm mờ phông, nền trắng, xám studio, xanh ảnh thẻ, nền chuyển sắc hoặc dùng ảnh của bạn. Viền được căn theo cạnh thật của ảnh, có thanh chỉnh độ mềm viền.
+- Lần đầu dùng, app tải mô hình AI khoảng 44 MB (cần mạng), sau đó dùng được không cần mạng. Ảnh không bị gửi đi đâu.
+
+### Giới hạn cần biết
+- Tóc mảnh, lông, vật trong suốt có thể viền chưa đẹp; thử thanh “Độ mềm viền”.
+- Đổi nền áp dụng cho ảnh đang mở, chưa dùng cho xử lý hàng loạt.
+- Chưa có: đổi màu tóc / mắt, chỉnh dáng người / khuôn mặt, phục hồi ảnh cũ.
+
 ## Snapo Photo 1.3.0
 
 - **Giao diện mới:** màn hình rộng hiện ảnh lớn bên trái và bảng điều khiển theo tab bên phải (Phong cách, Màu sắc, Chất lượng, Công cụ, Xóa vật nhỏ); điện thoại vẫn xếp dọc.
