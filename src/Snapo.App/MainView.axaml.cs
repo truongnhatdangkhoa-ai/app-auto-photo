@@ -15,6 +15,8 @@ namespace Snapo.App;
 public partial class MainView : UserControl
 {
     const int PreviewSide = 1400;
+    const int PreviewSideHi = 2800;
+    const double MaxZoom = 24;
     const int ThumbSide = 220;
 
     readonly List<LookItem> _items = new();
@@ -36,6 +38,11 @@ public partial class MainView : UserControl
     List<(double U, double V)>? _currentPoints;
     Avalonia.Controls.Shapes.Polyline? _currentLine;
     bool _brushOn;
+    int _previewSide = PreviewSide, _resTicket;
+    double _zoom = 1, _panX, _panY, _panX0, _panY0, _pinchStartZoom;
+    bool _panning, _pinching, _wide;
+    Point _panStart;
+    IPointer? _panPointer;
     UpdateInfo? _update;
     CancellationTokenSource? _updateCts;
     bool _updating;
@@ -68,6 +75,20 @@ public partial class MainView : UserControl
             if (e.Property != RangeBase.ValueProperty) return;
             StyleStrengthValue.Text = $"{(int)StyleStrengthSlider.Value}%";
             if (_style != null) ScheduleRender();
+        };
+        HookSlider(SharpenSlider, SharpenValue, "%", true);
+        HookSlider(BlemishSlider, BlemishValue, "%", true);
+        HookSlider(StudioSlider, StudioValue, "%", true);
+        foreach (var (sl, lb) in new[]
+        {
+            (ExposureSlider, ExposureValue), (ContrastSlider, ContrastValue), (HighlightsSlider, HighlightsValue), (ShadowsSlider, ShadowsValue),
+            (TempSlider, TempValue), (TintSlider, TintValue), (SatSlider, SatValue), (VibranceSlider, VibranceValue), (ClaritySlider, ClarityValue),
+        })
+            HookSlider(sl, lb, "", true);
+        ResetGradeButton.Click += (_, _) =>
+        {
+            foreach (var sl in new[] { ExposureSlider, ContrastSlider, HighlightsSlider, ShadowsSlider, TempSlider, TintSlider, SatSlider, VibranceSlider, ClaritySlider })
+                sl.Value = 0;
         };
         HookSlider(DenoiseSlider, DenoiseValue, "%", true);
         HookSlider(LocalToneSlider, LocalToneValue, "%", true);
@@ -118,6 +139,9 @@ public partial class MainView : UserControl
             if (UpdateService.Platform != null) await CheckUpdateAsync(true);
         };
 
+        SetupZoom();
+        PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyLayout(Bounds.Width >= 880); };
+
         _ready = true;
     }
 
@@ -138,10 +162,27 @@ public partial class MainView : UserControl
         LocalTone = LocalToneSlider.Value / 100.0,
         SkinSmooth = SkinSlider.Value / 100.0,
         AutoEnhance = AutoEnhanceCheck.IsChecked == true,
+        Sharpen = SharpenSlider.Value / 100.0,
+        Blemish = BlemishSlider.Value / 100.0,
+        Studio = StudioSlider.Value / 100.0,
+        Grade = CurrentGrade(),
         Sky = SkyCombo.SelectedIndex switch { 1 => SkyMode.Enhance, 2 => SkyMode.Replace, _ => SkyMode.None },
         SkyPreset = SkyPresetCombo.SelectedIndex switch { 1 => SkyPreset.Sunset, 2 => SkyPreset.SoftClouds, _ => SkyPreset.ClearBlue },
         Style = _style,
         StyleStrength = StyleStrengthSlider.Value / 100.0,
+    };
+
+    GradeOptions CurrentGrade() => new()
+    {
+        Exposure = ExposureSlider.Value / 100.0,
+        Contrast = ContrastSlider.Value / 100.0,
+        Highlights = HighlightsSlider.Value / 100.0,
+        Shadows = ShadowsSlider.Value / 100.0,
+        Temperature = TempSlider.Value / 100.0,
+        Tint = TintSlider.Value / 100.0,
+        Saturation = SatSlider.Value / 100.0,
+        Vibrance = VibranceSlider.Value / 100.0,
+        Clarity = ClaritySlider.Value / 100.0,
     };
 
     static readonly double?[] CropAspects = { null, 1.0, 0.8, 0.75, 16.0 / 9, 9.0 / 16 };
@@ -242,6 +283,8 @@ public partial class MainView : UserControl
     {
         _full = img;
         if (_strokes.Count > 0) { _strokes.Clear(); BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = false; }
+        _previewSide = PreviewSide;
+        ResetZoom();
         _preview = img.Downscale(PreviewSide);
         _thumbSource = img.Downscale(ThumbSide);
         _fileName = Path.GetFileNameWithoutExtension(fileName);
@@ -266,11 +309,13 @@ public partial class MainView : UserControl
         if (index >= 0) LookList.SelectedIndex = index;
     }
 
-    public void SetAdvancedOpen(bool open) => AdvancedExpander.IsExpanded = open;
+    public void SetAdvancedOpen(bool open) => MainTabs.SelectedIndex = open ? 2 : 0;
 
-    public void SetToolsOpen(bool open) => ToolsExpander.IsExpanded = open;
+    public void SetColorTabOpen(bool open) => MainTabs.SelectedIndex = open ? 1 : 0;
 
-    public void SetEraseOpen(bool open) => EraseExpander.IsExpanded = open;
+    public void SetToolsOpen(bool open) => MainTabs.SelectedIndex = open ? 3 : 0;
+
+    public void SetEraseOpen(bool open) => MainTabs.SelectedIndex = open ? 4 : 0;
 
     /// <summary>Bật thử vài công cụ (dùng cho kiểm tra tự động).</summary>
     public void SetToolsForTest(int cropIndex, int frameIndex, string watermark, bool straighten, bool autoEnhance)
@@ -289,6 +334,12 @@ public partial class MainView : UserControl
         BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = true;
         RedrawStrokes();
         ScheduleRender();
+    }
+
+    /// <summary>Kéo thử vài thanh chỉnh màu (dùng cho kiểm tra tự động).</summary>
+    public void SetGradeForTest(double exposure, double temperature, double clarity, double saturation)
+    {
+        ExposureSlider.Value = exposure; TempSlider.Value = temperature; ClaritySlider.Value = clarity; SatSlider.Value = saturation;
     }
 
     public void SetBrushForTest(bool on) => BrushToggle.IsChecked = on;
@@ -762,5 +813,191 @@ public partial class MainView : UserControl
             UpdateButton.IsEnabled = true;
             UpdateProgress.IsVisible = false;
         }
+    }
+
+    // ---------- Bố cục rộng / hẹp ----------
+
+    void ApplyLayout(bool wide)
+    {
+        if (wide == _wide) return;
+        _wide = wide;
+        Root.RowDefinitions.Clear();
+        Root.ColumnDefinitions.Clear();
+        if (wide)
+        {
+            Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Root.ColumnDefinitions.Add(new ColumnDefinition(410, GridUnitType.Pixel));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Place(TopBar, 0, 0, 1, 2);
+            Place(PreviewCard, 1, 0, 1, 1);
+            Place(LookList, 2, 0, 1, 1);
+            Place(SidePanel, 1, 1, 2, 1);
+            SidePanel.Height = double.NaN;
+        }
+        else
+        {
+            Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Place(TopBar, 0, 0, 1, 1);
+            Place(PreviewCard, 1, 0, 1, 1);
+            Place(LookList, 2, 0, 1, 1);
+            Place(SidePanel, 3, 0, 1, 1);
+            SidePanel.Height = 370;
+        }
+        ClampPan();
+        ApplyZoomTransform();
+    }
+
+    static void Place(Control c, int row, int col, int rowSpan, int colSpan)
+    {
+        Grid.SetRow(c, row); Grid.SetColumn(c, col);
+        Grid.SetRowSpan(c, rowSpan); Grid.SetColumnSpan(c, colSpan);
+    }
+
+    // ---------- Phóng to, thu nhỏ, kéo ảnh ----------
+
+    void SetupZoom()
+    {
+        ZoomInButton.Click += (_, _) => ZoomAt(HostCenter(), 1.4);
+        ZoomOutButton.Click += (_, _) => ZoomAt(HostCenter(), 1 / 1.4);
+        ZoomFitButton.Click += (_, _) => ResetZoom();
+        Zoom100Button.Click += (_, _) => ZoomToActual();
+
+        ZoomHost.PointerWheelChanged += (_, e) =>
+        {
+            if (_preview == null) return;
+            ZoomAt(e.GetPosition(ZoomHost), Math.Pow(1.18, e.Delta.Y));
+            e.Handled = true;
+        };
+        ZoomHost.DoubleTapped += (_, e) =>
+        {
+            if (_preview == null || _brushOn) return;
+            if (_zoom > 1.05) ResetZoom(); else ZoomAt(e.GetPosition(ZoomHost), 2.5);
+        };
+        ZoomHost.PointerPressed += (_, e) =>
+        {
+            if (_preview == null || _zoom <= 1.0001 || _pinching) return;
+            var props = e.GetCurrentPoint(ZoomHost).Properties;
+            bool pan = props.IsMiddleButtonPressed || props.IsRightButtonPressed || (props.IsLeftButtonPressed && !_brushOn);
+            if (!pan) return;
+            _panning = true;
+            _panPointer = e.Pointer;
+            _panStart = e.GetPosition(ZoomHost);
+            _panX0 = _panX; _panY0 = _panY;
+            e.Pointer.Capture(ZoomHost);
+        };
+        ZoomHost.PointerMoved += (_, e) =>
+        {
+            if (!_panning || e.Pointer != _panPointer) return;
+            var p = e.GetPosition(ZoomHost);
+            _panX = _panX0 + (p.X - _panStart.X);
+            _panY = _panY0 + (p.Y - _panStart.Y);
+            ClampPan();
+            ApplyZoomTransform();
+        };
+        ZoomHost.PointerReleased += (_, e) =>
+        {
+            if (!_panning || e.Pointer != _panPointer) return;
+            _panning = false;
+            _panPointer = null;
+            e.Pointer.Capture(null);
+        };
+        ZoomHost.PointerCaptureLost += (_, _) => { _panning = false; _panPointer = null; };
+
+        ZoomHost.GestureRecognizers.Add(new PinchGestureRecognizer());
+        Gestures.AddPinchHandler(ZoomHost, (_, e) =>
+        {
+            if (_preview == null) return;
+            if (!_pinching) { _pinching = true; _panning = false; _pinchStartZoom = _zoom; }
+            double target = Math.Clamp(_pinchStartZoom * e.Scale, 1, MaxZoom);
+            ZoomAt(e.ScaleOrigin, target / _zoom);
+            e.Handled = true;
+        });
+        Gestures.AddPinchEndedHandler(ZoomHost, (_, _) => _pinching = false);
+        ApplyZoomTransform();
+    }
+
+    Point HostCenter() => new(ZoomHost.Bounds.Width / 2, ZoomHost.Bounds.Height / 2);
+
+    void ApplyZoomTransform()
+    {
+        ZoomLayer.RenderTransform = new MatrixTransform(new Matrix(_zoom, 0, 0, _zoom, _panX, _panY));
+        ZoomFitButton.Content = $"{(int)Math.Round(_zoom * 100)}%";
+    }
+
+    void ClampPan()
+    {
+        double w = ZoomHost.Bounds.Width, h = ZoomHost.Bounds.Height;
+        _panX = Math.Clamp(_panX, Math.Min(0, w * (1 - _zoom)), 0);
+        _panY = Math.Clamp(_panY, Math.Min(0, h * (1 - _zoom)), 0);
+    }
+
+    void ZoomAt(Point p, double factor)
+    {
+        double nz = Math.Clamp(_zoom * factor, 1, MaxZoom);
+        if (Math.Abs(nz - _zoom) < 1e-6) return;
+        double k = nz / _zoom;
+        _panX = p.X - (p.X - _panX) * k;
+        _panY = p.Y - (p.Y - _panY) * k;
+        _zoom = nz;
+        ClampPan();
+        ApplyZoomTransform();
+        SchedulePreviewResolution();
+    }
+
+    void ResetZoom()
+    {
+        _zoom = 1; _panX = _panY = 0;
+        ApplyZoomTransform();
+        SchedulePreviewResolution();
+    }
+
+    /// <summary>Phóng đến mức 1 điểm ảnh gốc = 1 điểm ảnh màn hình (gần đúng nếu đã cắt ảnh).</summary>
+    void ZoomToActual()
+    {
+        var full = _full;
+        if (full == null) return;
+        double bw = ZoomHost.Bounds.Width, bh = ZoomHost.Bounds.Height;
+        double fit = Math.Min(bw / full.Width, bh / full.Height);
+        if (fit <= 0) return;
+        ZoomAt(HostCenter(), Math.Clamp(1.0 / fit, 1, MaxZoom) / _zoom);
+    }
+
+    /// <summary>Khi phóng to nhiều, dựng lại ảnh xem trước ở độ phân giải cao hơn để nhìn rõ chi tiết.</summary>
+    async void SchedulePreviewResolution()
+    {
+        int ticket = ++_resTicket;
+        await Task.Delay(250);
+        if (ticket != _resTicket) return;
+        UpdatePreviewResolution();
+    }
+
+    void UpdatePreviewResolution()
+    {
+        var full = _full;
+        if (full == null) return;
+        int want = _zoom > 1.5 ? PreviewSideHi : PreviewSide;
+        if (want == _previewSide) return;
+        _previewSide = want;
+        if (Math.Max(full.Width, full.Height) <= PreviewSide) return;
+        _preview = full.Downscale(want);
+        var old = _originalBmp;
+        _originalBmp = BitmapConverter.ToBitmap(_preview);
+        ShowCurrent();
+        old?.Dispose();
+        ScheduleRender();
+    }
+
+    /// <summary>Đặt mức phóng to (dùng cho kiểm tra tự động).</summary>
+    public void SetZoomForTest(double zoom, double centerU = 0.5, double centerV = 0.5)
+    {
+        ResetZoom();
+        ZoomAt(new Point(ZoomHost.Bounds.Width * centerU, ZoomHost.Bounds.Height * centerV), zoom);
+        UpdatePreviewResolution();
     }
 }

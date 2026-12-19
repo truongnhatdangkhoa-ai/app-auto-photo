@@ -1,3 +1,15 @@
+## Snapo Photo 1.3.0
+
+- **Giao diện mới:** màn hình rộng hiện ảnh lớn bên trái và bảng điều khiển theo tab bên phải (Phong cách, Màu sắc, Chất lượng, Công cụ, Xóa vật nhỏ); điện thoại vẫn xếp dọc.
+- **Phóng to ảnh để xem rõ:** lăn chuột (hoặc chụm hai ngón trên điện thoại), nút + / − / 1:1, bấm đúp để phóng hoặc về vừa khung, kéo ảnh khi đã phóng. Khi phóng to, ảnh xem trước tự dựng ở độ phân giải cao hơn.
+- **Chỉnh màu chuyên nghiệp:** phơi sáng, tương phản, vùng sáng, vùng tối, nhiệt độ màu, sắc xanh lá / hồng, bão hòa, màu sinh động, độ đanh.
+- **Làm đẹp và chất lượng:** xóa mụn và nốt nhỏ trên da, ánh sáng studio, tăng độ nét (có chống khuếch đại nhiễu).
+
+### Giới hạn cần biết
+- Xóa mụn, làm mịn da, ánh sáng studio dựa trên màu da, chưa nhận diện khuôn mặt bằng AI.
+- Tăng nét giúp ảnh hơi nhòe; ảnh nhòe nặng hoặc rung tay mạnh không cứu được.
+- Chưa có: đổi màu tóc / mắt, thay phông nền, chỉnh dáng người / khuôn mặt, phục hồi ảnh cũ. Các tính năng này cần mô hình AI tải kèm.
+
 ## Snapo Photo 1.2.1
 
 - Sửa lỗi quy trình build khiến bản 1.2.0 không có file APK Android. Nội dung ứng dụng giống 1.2.0.
