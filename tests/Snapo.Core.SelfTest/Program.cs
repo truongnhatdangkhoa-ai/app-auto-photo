@@ -311,6 +311,25 @@ static class SelfTests
         Check(advOnly.Width == src.Width && advOnly.Height == src.Height, "Pipeline: tự động nâng cao giữ kích thước");
         Check(new ToolOptions().IsEmpty && new AdvancedOptions().IsEmpty && !new ToolOptions { Straighten = true }.IsEmpty, "cờ IsEmpty đúng");
 
+        Console.WriteLine("Cập nhật trực tiếp: đọc bản phát hành");
+        const string prefix = "https://github.com/o/r/releases/download/";
+        string RelJson(string tag, string extra = "") => "{\"tag_name\":\"" + tag + "\"," + extra + "\"body\":\"ghi chú\",\"assets\":[" +
+            "{\"name\":\"SnapoPhoto-android.apk\",\"size\":100,\"browser_download_url\":\"" + prefix + tag + "/SnapoPhoto-android.apk\"}," +
+            "{\"name\":\"SnapoPhoto-win-x64.zip\",\"size\":200,\"browser_download_url\":\"" + prefix + tag + "/SnapoPhoto-win-x64.zip\"}]}";
+        bool IsWin(string n) => n.Contains("win-x64") && n.EndsWith(".zip");
+        bool IsApk(string n) => n.EndsWith(".apk");
+        Check(UpdateParser.TryParseVersion("v1.2.3", out var pv) && pv == new Version(1, 2, 3) && UpdateParser.TryParseVersion("2.0", out var pv2) && pv2 == new Version(2, 0, 0), "đọc số phiên bản từ tag");
+        Check(!UpdateParser.TryParseVersion("abc", out _) && !UpdateParser.TryParseVersion("", out _) && !UpdateParser.TryParseVersion(null, out _), "tag không phải số → bỏ qua");
+        var upd = UpdateParser.FindUpdate(RelJson("v1.2.0"), new Version(1, 1, 0, 0), IsWin, prefix);
+        Check(upd != null && upd.AssetName == "SnapoPhoto-win-x64.zip" && upd.Size == 200 && upd.Latest == new Version(1, 2, 0), "có bản mới → chọn đúng file Windows");
+        Check(UpdateParser.FindUpdate(RelJson("v1.2.0"), new Version(1, 1, 0), IsApk, prefix)?.AssetName == "SnapoPhoto-android.apk", "có bản mới → chọn đúng file APK");
+        Check(UpdateParser.FindUpdate(RelJson("v1.1.0"), new Version(1, 1, 0, 0), IsWin, prefix) == null, "cùng phiên bản → không báo cập nhật");
+        Check(UpdateParser.FindUpdate(RelJson("v1.0.9"), new Version(1, 1, 0), IsWin, prefix) == null, "bản cũ hơn → không báo cập nhật");
+        Check(UpdateParser.FindUpdate(RelJson("v1.10.0"), new Version(1, 9, 0), IsWin, prefix) != null, "so sánh số, không so sánh chữ (1.10 > 1.9)");
+        Check(UpdateParser.FindUpdate(RelJson("v2.0.0", "\"prerelease\":true,"), new Version(1, 1, 0), IsWin, prefix) == null, "bỏ qua bản thử nghiệm");
+        Check(UpdateParser.FindUpdate(RelJson("v2.0.0"), new Version(1, 1, 0), IsWin, "https://evil.example/") == null, "link tải ngoài kho cho phép → từ chối");
+        Check(UpdateParser.FindUpdate("{}", new Version(1, 0, 0), IsWin, prefix) == null && UpdateParser.FindUpdate("[1]", new Version(1, 0, 0), IsWin, prefix) == null, "JSON lạ → không lỗi");
+
         Console.WriteLine("Hiệu năng (ảnh 12 MP)");
         var huge = Landscape(4000, 3000);
         var sw = Stopwatch.StartNew();

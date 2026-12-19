@@ -28,6 +28,17 @@
             <TextBlock Text="ẢNH GỐC" FontSize="12" FontWeight="SemiBold" />
           </Border>
           <ProgressBar x:Name="BusyBar" IsIndeterminate="True" IsVisible="False" VerticalAlignment="Top" />
+          <Border x:Name="UpdatePanel" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12" Padding="14,12"
+                  CornerRadius="10" Background="#F01f2a38" BorderBrush="#3b82f6" BorderThickness="1" MaxWidth="520">
+            <StackPanel Spacing="8">
+              <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="14" />
+              <ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="1" Value="0" IsVisible="False" />
+              <WrapPanel>
+                <Button x:Name="UpdateButton" Content="Cập nhật ngay" Margin="0,0,8,0" Padding="14,8" />
+                <Button x:Name="UpdateLaterButton" Content="Để sau" Padding="14,8" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
         </Grid>
       </Border>
     </Grid>
@@ -67,6 +78,7 @@
           <CheckBox x:Name="AutoCheck" Content="Tự cân bằng sáng và màu" IsChecked="True" Margin="0,0,12,6" VerticalAlignment="Center" />
           <Button x:Name="SaveButton" Content="Lưu ảnh" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
           <Button x:Name="BatchButton" Content="Xử lý cả thư mục" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
+          <Button x:Name="CheckUpdateButton" Content="Kiểm tra cập nhật" Margin="0,0,8,6" Padding="14,8" />
         </WrapPanel>
 
         <Expander x:Name="AdvancedExpander" Header="Nâng cao" Background="#1d222a" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">

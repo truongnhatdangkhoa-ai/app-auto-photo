@@ -50,3 +50,29 @@ tự tạo release kèm file `.zip` cho Windows và `.apk` cho Android.
 
 Mở `src/Snapo.Core/Looks.cs`, thêm một `Look` mới với các thông số (sáng, tương phản, màu, hạt phim...) rồi
 thêm vào danh sách `All`. App tự hiển thị phong cách đó cùng ảnh xem trước.
+
+## Cập nhật tự động
+
+App tự kiểm tra bản mới trên GitHub Releases mỗi lần mở. Khi có bản mới sẽ hiện thông báo, bấm **Cập nhật ngay**.
+
+- **Windows:** app tải bản mới, tự thay file và mở lại. Cần cài ở thư mục bạn có quyền ghi (không phải `Program Files`).
+- **Android:** app tải APK rồi mở trình cài đặt của hệ thống. Lần đầu máy sẽ hỏi cho phép "cài ứng dụng từ nguồn này".
+  Android chỉ cho cài đè khi APK được ký bằng cùng một khóa, xem phần dưới.
+
+### Thiết lập khóa ký Android cố định (làm một lần)
+
+Mặc định mỗi lần build CI dùng khóa tạm, nên Android sẽ từ chối cài đè. Tạo một khóa và lưu vào GitHub Secrets:
+
+```
+keytool -genkeypair -keystore snapo.keystore -alias snapo -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 snapo.keystore        # macOS: base64 -i snapo.keystore
+```
+
+Vào Settings > Secrets and variables > Actions của repo, thêm 3 secret: `ANDROID_KEYSTORE_BASE64` (kết quả lệnh base64),
+`ANDROID_KEYSTORE_PASSWORD` và `ANDROID_KEY_ALIAS` (ví dụ `snapo`). Nếu mật khẩu khóa khác mật khẩu kho thì thêm `ANDROID_KEY_PASSWORD`.
+Giữ file `snapo.keystore` ở nơi an toàn: mất khóa thì không thể cập nhật đè được nữa. Tuyệt đối không đưa file này lên repo.
+
+### Phát hành bản mới
+
+Sửa `Version` (và tăng `VersionCode`) trong `Directory.Build.props`, cập nhật `docs/RELEASE_NOTES.md`, gộp vào `main`, rồi đẩy tag `v<Version>`.
+CI sẽ kiểm tra tag khớp với `Version` trước khi tạo Release.

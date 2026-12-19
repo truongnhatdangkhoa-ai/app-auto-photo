@@ -1,6 +1,8 @@
 ## Snapo Photo 1.1.0
 
 ### Mới
+- **Tự cập nhật từ GitHub:** app tự báo khi có bản mới và cập nhật chỉ với một nút bấm, không cần tải về cài lại
+  (nút "Kiểm tra cập nhật" để kiểm tra thủ công). Windows tự thay file và mở lại app; Android mở trình cài đặt để bạn xác nhận.
 - **Chất lượng ảnh:** giảm nhiễu hạt (giữ nét), HDR nhẹ cân bằng vùng sáng / tối, làm mịn da chỉ ở vùng có màu da, và
   nút "Tự động chỉnh nâng cao" để app tự đọc ảnh (nhiễu, thiếu sáng, ngược sáng, sương mù, có người) rồi chọn mức phù hợp.
 - **Công cụ:** tự căn thẳng ảnh nghiêng, cắt theo tỉ lệ (1:1, 4:5, 3:4, 16:9, 9:16) có chế độ cắt thông minh,

@@ -9,7 +9,6 @@
     <AssemblyName>SnapoPhoto</AssemblyName>
     <RootNamespace>Snapo.Desktop</RootNamespace>
     <ApplicationIcon>snapo.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
