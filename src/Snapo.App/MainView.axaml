@@ -68,7 +68,7 @@
           <Button x:Name="BatchButton" Content="Xử lý cả thư mục" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
         </WrapPanel>
 
-        <Expander x:Name="AdvancedExpander" Header="Nâng cao">
+        <Expander x:Name="AdvancedExpander" Header="Nâng cao" Background="#1d222a" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
           <StackPanel Spacing="10" Margin="0,8,0,0">
             <Grid ColumnDefinitions="130,*,48">
               <TextBlock Text="Khử sương mù" VerticalAlignment="Center" />

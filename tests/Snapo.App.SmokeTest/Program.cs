@@ -65,6 +65,19 @@ foreach (var fmt in new[] { OutputFormat.Jpeg, OutputFormat.Png })
 }
 Check(ImageCodec.IsSupported("IMG_0001.JPG") && !ImageCodec.IsSupported("note.txt"), "nhận đúng đuôi file ảnh");
 
+// Mô phỏng đúng luồng của xử lý hàng loạt: đọc JPEG -> xử lý -> ghi JPEG, với mọi phong cách + tính năng nâng cao
+var jpegBytes = ImageCodec.Encode(scene, OutputFormat.Jpeg);
+var advanced = new AdvancedOptions { Dehaze = 0.4, Sky = SkyMode.Enhance, Style = StyleTransfer.Learn(scene) };
+bool batchOk = true;
+foreach (var look in Looks.All)
+{
+    var loaded = ImageCodec.Load(new MemoryStream(jpegBytes));
+    var outBytes = ImageCodec.Encode(Pipeline.Run(loaded, look, new ProcessOptions(), advanced), OutputFormat.Jpeg);
+    var check = ImageCodec.Load(new MemoryStream(outBytes));
+    if (check.Width != scene.Width || check.Height != scene.Height) batchOk = false;
+}
+Check(batchOk, "luồng hàng loạt (đọc → xử lý → ghi) chạy với cả 10 phong cách");
+
 Console.WriteLine("Giao diện (không màn hình)");
 AppBuilder.Configure<Snapo.App.App>()
     .UseSkia()

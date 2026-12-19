@@ -15,7 +15,6 @@ public partial class MainView : UserControl
     const int ThumbSide = 220;
 
     readonly List<LookItem> _items = new();
-    readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(140) };
 
     PixelImage? _full, _preview;
     PixelImage? _thumbSource;
@@ -27,7 +26,7 @@ public partial class MainView : UserControl
     CancellationTokenSource? _batchCts;
 
     StyleProfile? _style;
-    int _renderVersion, _thumbVersion;
+    int _renderVersion, _thumbVersion, _scheduleVersion;
     bool _ready, _busyBatch;
 
     public MainView()
@@ -37,8 +36,6 @@ public partial class MainView : UserControl
         foreach (var look in Looks.All) _items.Add(new LookItem(look));
         LookList.ItemsSource = _items;
         LookList.SelectedIndex = 0;
-
-        _debounce.Tick += async (_, _) => { _debounce.Stop(); await RenderPreviewAsync(); };
 
         LookList.SelectionChanged += (_, _) => ScheduleRender();
         IntensitySlider.PropertyChanged += (_, e) =>
@@ -194,11 +191,14 @@ public partial class MainView : UserControl
 
     // ---------- Xem trước ----------
 
-    void ScheduleRender()
+    /// <summary>Chờ một chút rồi mới xử lý, để kéo thanh trượt không bị giật.</summary>
+    async void ScheduleRender()
     {
         if (!_ready || _preview == null) return;
-        _debounce.Stop();
-        _debounce.Start();
+        int ticket = ++_scheduleVersion;
+        await Task.Delay(140);
+        if (ticket != _scheduleVersion) return;
+        await RenderPreviewAsync();
     }
 
     async Task RenderPreviewAsync()
