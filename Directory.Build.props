@@ -1,7 +1,7 @@
 <Project>
   <!-- Nguồn duy nhất cho số phiên bản. Mỗi lần phát hành: sửa Version (và tăng VersionCode cho Android) rồi đẩy tag v<Version>. -->
   <PropertyGroup>
-    <Version>1.7.0</Version>
-    <VersionCode>10</VersionCode>
+    <Version>1.8.0</Version>
+    <VersionCode>11</VersionCode>
   </PropertyGroup>
 </Project>

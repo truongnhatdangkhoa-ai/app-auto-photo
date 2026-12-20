@@ -592,6 +592,18 @@ static class SelfTests
             try { h2.Undo(); } catch (InvalidOperationException) { undoThrew = true; }
             Check(undoThrew, "lịch sử: hoàn tác khi hết bước thì báo lỗi rõ ràng");
 
+            // ảnh chụp thông số (EditSnapshot) dùng cho Hoàn tác / Làm lại / Lịch sử
+            var snapA = new EditSnapshot(new Dictionary<string, string> { ["ExposureSlider"] = EditSnapshot.Format(10), ["look"] = "2", ["StraightenCheck"] = "0" });
+            var snapB = new EditSnapshot(new Dictionary<string, string> { ["look"] = "2", ["StraightenCheck"] = "0", ["ExposureSlider"] = EditSnapshot.Format(10) });
+            var snapC = new EditSnapshot(new Dictionary<string, string> { ["ExposureSlider"] = EditSnapshot.Format(12.5), ["look"] = "3", ["StraightenCheck"] = "0" });
+            Check(snapA.Equals(snapB) && snapA.GetHashCode() == snapB.GetHashCode(), "ảnh chụp thông số: bằng nhau không phụ thuộc thứ tự");
+            var dAC = snapA.Diff(snapC);
+            Check(dAC.Count == 2 && dAC.Contains("ExposureSlider") && dAC.Contains("look"), "ảnh chụp thông số: chỉ ra đúng thông số đã đổi");
+            Check(Math.Abs(snapC.GetDouble("ExposureSlider") - 12.5) < 1e-12 && snapC.GetDouble("none", 7) == 7, "ảnh chụp thông số: đọc số, có giá trị mặc định");
+            var sh = new UndoHistory<EditSnapshot>(50);
+            sh.Reset(snapA, "Ban đầu"); sh.Push(snapB, "trùng"); sh.Push(snapC, "đổi");
+            Check(sh.Count == 2 && sh.Undo().Equals(snapA) && sh.Redo().Equals(snapC), "lịch sử thông số: bỏ trùng, hoàn tác và làm lại đúng");
+
             // EXIF: JPEG giả có JFIF + APP1 Exif (little-endian, Orientation = 6) + dữ liệu ảnh
             byte[] MakeJpeg(bool withExif, byte orientation)
             {

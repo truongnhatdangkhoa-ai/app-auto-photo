@@ -2,22 +2,60 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Snapo.App.App"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#23272C" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#2A2F35" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#2A2F35" />
+    <SolidColorBrush x:Key="ExpanderContentBackground" Color="#1C1F23" />
+  </Application.Resources>
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#19B8A6" RegionColor="#15171A" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <Style Selector="Button">
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="ToggleButton">
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#2563eb" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="#19B8A6" />
+      <Setter Property="Foreground" Value="#06201C" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#3b82f6" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="#2DD4BF" />
+      <Setter Property="Foreground" Value="#06201C" />
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#23272C" />
+      <Setter Property="Foreground" Value="#6B727B" />
+    </Style>
+    <Style Selector="ToggleButton.nav">
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ToggleButton.nav:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#2A2F35" />
+      <Setter Property="Foreground" Value="#2DD4BF" />
+    </Style>
+    <Style Selector="ToggleButton.seg">
+      <Setter Property="Padding" Value="4,6" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ToggleButton.seg:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#19B8A629" />
+      <Setter Property="Foreground" Value="#2DD4BF" />
+    </Style>
+    <Style Selector="Button.recent">
+      <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style Selector="TextBlock.section">
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -25,9 +63,9 @@
       <Setter Property="Margin" Value="0,6,0,0" />
     </Style>
     <Style Selector="Expander.dock">
-      <Setter Property="Background" Value="#343438" />
-      <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="Margin" Value="0,0,0,1" />
+      <Setter Property="Background" Value="#23272C" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
     <Style Selector="Menu">
       <Setter Property="Background" Value="Transparent" />
