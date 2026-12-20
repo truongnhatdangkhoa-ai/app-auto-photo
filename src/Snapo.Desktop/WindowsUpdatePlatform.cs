@@ -45,22 +45,42 @@ internal sealed class WindowsUpdatePlatform : IUpdatePlatform
             return Task.FromResult("File cập nhật không hợp lệ (thiếu SnapoPhoto.exe), đã hủy cập nhật.");
 
         string bat = Path.Combine(root, "apply-update.cmd");
+        string log = Path.Combine(root, "update.log");
+        int pid = Environment.ProcessId;
+        string stagedExe = Path.Combine(staging, "SnapoPhoto.exe");
         File.WriteAllText(bat,
             "@echo off\r\n" +
+            $"echo %date% %time% bat dau cap nhat > \"{log}\"\r\n" +
+            // 1) đợi đến khi tiến trình app thật sự thoát (đang chạy thì file .exe bị khoá, chép đè sẽ lỗi)
+            "set wait=0\r\n" +
+            ":waitexit\r\n" +
+            $"tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul\r\n" +
+            "if errorlevel 1 goto copy\r\n" +
+            "set /a wait+=1\r\n" +
+            "if %wait% geq 60 goto fail\r\n" +
+            "ping 127.0.0.1 -n 2 >nul\r\n" +
+            "goto waitexit\r\n" +
+            // 2) chép đè rồi so sánh từng byte file .exe để chắc chắn đã thay bản mới
+            ":copy\r\n" +
             "set tries=0\r\n" +
-            "ping 127.0.0.1 -n 3 >nul\r\n" +
             ":retry\r\n" +
-            $"xcopy /y /e /i /q \"{staging}\" \"{appDir}\" >nul\r\n" +
+            $"xcopy /y /e /i /q \"{staging}\" \"{appDir}\" >> \"{log}\" 2>&1\r\n" +
+            "if errorlevel 1 goto again\r\n" +
+            $"fc /b \"{stagedExe}\" \"{exe}\" >nul 2>&1\r\n" +
             "if not errorlevel 1 goto done\r\n" +
+            ":again\r\n" +
             "set /a tries+=1\r\n" +
-            "if %tries% geq 20 goto fail\r\n" +
+            "if %tries% geq 30 goto fail\r\n" +
             "ping 127.0.0.1 -n 2 >nul\r\n" +
             "goto retry\r\n" +
             ":done\r\n" +
+            $"echo %date% %time% da chep xong >> \"{log}\"\r\n" +
             $"rmdir /s /q \"{staging}\" >nul 2>&1\r\n" +
+            $"cd /d \"{appDir}\"\r\n" +
             $"start \"\" \"{exe}\"\r\n" +
             "exit /b 0\r\n" +
             ":fail\r\n" +
+            $"echo %date% %time% KHONG chep duoc >> \"{log}\"\r\n" +
             $"start \"\" \"{UpdateService.ReleasesPage}\"\r\n" +
             "exit /b 1\r\n");
 
