@@ -100,6 +100,7 @@ void Shot(Window w, string name)
     frame?.Save(Path.Combine(outDir, name + ".png"));
 }
 
+Snapo.App.AppData.Directory = Path.Combine(Path.GetTempPath(), "snapo-smoke-data-" + Guid.NewGuid().ToString("N"));
 try
 {
     var view = new MainView();
@@ -142,6 +143,7 @@ try
     view.SetBackgroundForTest(new AlphaMatte(64, 64, oval), 0);
     view.SetBackgroundTabOpen(false);
     view.SetEraseOpen(true);
+    Check(view.CurrentTab == 1, "mở bảng Xóa người / vật thì tự chuyển sang tab AI Studio");
     view.SetToolsForTest(cropIndex: 0, frameIndex: 0, watermark: "", straighten: false, autoEnhance: false);
     view.SetBrushForTest(false);
     view.SetZoomForTest(3.0, 0.4, 0.45);
@@ -165,6 +167,64 @@ try
     Pump(2500);
     Check(view.UndoDepthForTest == 1, "xóa người: đã xóa và lưu được bước hoàn tác");
     Shot(win, "11-desktop-da-xoa-nguoi");
+
+    // --- 1.8: Hoàn tác / Làm lại theo thông số ---
+    view.ShowTab(0);
+    view.SetGradeForTest(0, 0, 0, 0);
+    Pump(600);
+    int histBefore = view.HistoryCountForTest;
+    view.SetGradeForTest(exposure: 30, temperature: 0, clarity: 0, saturation: 0);
+    Pump(700);
+    Check(view.HistoryCountForTest > histBefore, "chỉnh thông số thì ghi thêm một bước lịch sử");
+    Check(Math.Abs(view.ExposureForTest - 30) < 0.01, "phơi sáng đang là 30");
+    view.UndoForTest();
+    Pump(300);
+    Check(Math.Abs(view.ExposureForTest - 30) > 0.5, "Hoàn tác đưa phơi sáng về giá trị trước");
+    view.RedoForTest();
+    Pump(300);
+    Check(Math.Abs(view.ExposureForTest - 30) < 0.01, "Làm lại đưa phơi sáng về 30");
+    view.SetGradeForTest(0, 0, 0, 0);
+    Pump(1500);
+
+    // --- Trước / Sau ---
+    view.SetSplitForTest(true, 0.45);
+    Pump(600);
+    Shot(win, "12-desktop-truoc-sau");
+    view.SetSplitForTest(false);
+
+    // --- Tab Xuất ảnh ---
+    view.ShowTab(3);
+    Pump(500);
+    Check(view.SettingsForTest.ExportQuality == 93 && view.SettingsForTest.ExportFormat == "jpg", "cài đặt xuất ảnh mặc định: JPEG 93");
+    Shot(win, "13-desktop-xuat-anh");
+    view.ShowTab(2);
+    Pump(800);
+    Shot(win, "14-desktop-hieu-ung");
+    view.ShowTab(0);
+
+    // --- Nhiều ảnh ---
+    Check(view.DocCountForTest == 1, "đang có 1 ảnh mở");
+    PumpUntil(view.LoadImageAsync(Scene(480, 320), "anh-thu-hai.jpg"), 30000);
+    Pump(800);
+    Check(view.DocCountForTest == 2, "mở thêm ảnh thứ hai thì có 2 ảnh trong dải ảnh");
+    PumpUntil(view.SwitchDocForTest(0), 30000);
+    Pump(800);
+    Shot(win, "15-desktop-nhieu-anh");
+    view.CloseDocForTest();
+    Pump(800);
+    Check(view.DocCountForTest == 1, "đóng một ảnh thì còn 1");
+
+    // --- Các trang ---
+    int pageNo = 16;
+    foreach (var pg in new[] { AppPage.Home, AppPage.Ai, AppPage.Batch, AppPage.Library, AppPage.Settings })
+    {
+        view.ShowPageForTest(pg);
+        Pump(500);
+        Check(view.CurrentPage == pg, $"chuyển sang trang {pg}");
+        Shot(win, $"{pageNo++}-desktop-trang-{pg.ToString().ToLowerInvariant()}");
+    }
+    view.ShowPageForTest(AppPage.Edit);
+    Pump(300);
     win.Close();
 
     var phoneView = new MainView();
@@ -175,6 +235,13 @@ try
     phoneView.SelectLook("sunset");
     Pump(1500);
     Shot(phone, "04-dien-thoai");
+    phoneView.ShowPageForTest(AppPage.Home);
+    Pump(500);
+    Shot(phone, "30-dien-thoai-trang-chu");
+    phoneView.ShowPageForTest(AppPage.Edit);
+    phoneView.ShowTab(3);
+    Pump(500);
+    Shot(phone, "31-dien-thoai-xuat-anh");
     phone.Close();
 }
 catch (Exception ex)

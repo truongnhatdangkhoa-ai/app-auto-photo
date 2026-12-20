@@ -1,3 +1,22 @@
+## Snapo Photo 1.8.0
+
+Giao diện mới, lấy cảm hứng từ các phần mềm chỉnh ảnh chuyên nghiệp (nền xám đen, màu nhấn xanh ngọc).
+
+- **Thanh điều hướng 6 mục:** Trang chủ, Chỉnh sửa ảnh, AI Studio, Hàng loạt, Thư viện, Cài đặt (trên điện thoại nằm ở đáy màn hình).
+- **Màn hình chỉnh sửa 3 vùng:** hộp công cụ bên trái, ảnh ở giữa, bảng bên phải chia 4 tab: Điều chỉnh, AI Studio, Hiệu ứng, Xuất ảnh.
+- **So sánh Trước | Sau** bằng thanh kéo ngay trên ảnh (cùng phóng to và kéo ảnh).
+- **Hoàn tác / Làm lại / Lịch sử / Đặt lại tất cả** cho mọi thông số (Ctrl+Z, Ctrl+Y); bấm đúp thanh trượt để đưa về mặc định.
+- **Mở nhiều ảnh cùng lúc:** dải ảnh phía dưới để chuyển qua lại, mỗi ảnh giữ riêng thông số và lịch sử.
+- **Tab Xuất ảnh:** chọn JPEG/PNG, chất lượng, kích thước tối đa, giữ/bỏ thông tin ảnh gốc, thư mục lưu cố định. Ảnh gốc không bao giờ bị ghi đè.
+- **Trang AI Studio:** xem, tải, kiểm tra toàn vẹn và xóa mô hình AI (chạy offline); lối tắt vào các công cụ AI.
+- **Trang Hàng loạt:** chọn nhiều ảnh hoặc cả thư mục, tiến độ tổng và từng ảnh, nút Dừng, báo cáo kết quả.
+- **Trang Thư viện / Trang chủ:** ảnh mở gần đây có ảnh thu nhỏ, bấm để mở lại. **Cài đặt** được lưu tự động.
+
+### Giới hạn cần biết
+- “Phục hồi ảnh cũ” hiển thị là chưa có (chưa có mô hình phù hợp đã kiểm chứng), không có nút giả.
+- Dự án `.snapo` và hàng loạt nâng cao (cài đặt riêng cho từng lô) sẽ đến ở bản 1.9.
+- Giao diện được kiểm thử bằng ảnh chụp tự động; chưa thử trên máy Windows và điện thoại thật.
+
 ## Snapo Photo 1.7.0
 
 Bản nền móng cho 2.0 (giao diện mới sẽ đến ở bản sau). Không đổi cách dùng, nhưng app nhẹ và đáng tin hơn.

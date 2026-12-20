@@ -55,7 +55,7 @@ public partial class MainView : UserControl
     bool _pickPeople, _findingPeople;
     int _previewSide = PreviewSide, _resTicket;
     double _zoom = 1, _panX, _panY, _panX0, _panY0, _pinchStartZoom;
-    bool _panning, _pinching, _wide;
+    bool _panning, _pinching, _wide = true;
     Point _panStart;
     IPointer? _panPointer;
     UpdateInfo? _update;
@@ -159,7 +159,7 @@ public partial class MainView : UserControl
         Loaded += async (_, _) =>
         {
             CheckUpdateButton.IsVisible = UpdateService.Platform != null;
-            if (UpdateService.Platform != null) await CheckUpdateAsync(true);
+            if (UpdateService.Platform != null && _settings.CheckUpdateOnStart) await CheckUpdateAsync(true);
         };
 
 
@@ -201,6 +201,8 @@ public partial class MainView : UserControl
         SetupZoom();
         PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyLayout(Bounds.Width >= 880); };
 
+        SetupShell();
+        SetupHistory();
         _ready = true;
     }
 
@@ -331,6 +333,7 @@ public partial class MainView : UserControl
             await using var stream = await file.OpenReadAsync();
             byte[]? srcBytes = null;
             var img = await Task.Run(() => ImageCodec.Load(stream, out srcBytes));
+            _lastOpenedUri = file.Path?.ToString();
             await LoadImageAsync(img, file.Name, srcBytes);
         }
         catch (Exception ex)
@@ -358,6 +361,7 @@ public partial class MainView : UserControl
         _fileName = Path.GetFileNameWithoutExtension(fileName);
 
         var oldOriginal = _originalBmp;
+        BeforeImage.Source = null;
         _originalBmp = BitmapConverter.ToBitmap(_preview);
         oldOriginal?.Dispose();
         PersonFindButton.IsEnabled = true;
@@ -368,6 +372,7 @@ public partial class MainView : UserControl
         RedrawStrokes();
         SetStatus($"{fileName} — {img.Width}×{img.Height}");
         StartThumbnails();
+        RegisterNewDoc(fileName);
         await RenderPreviewAsync();
     }
 
@@ -447,6 +452,7 @@ public partial class MainView : UserControl
         int ticket = ++_scheduleVersion;
         await Task.Delay(140);
         if (ticket != _scheduleVersion) return;
+        CommitHistory();
         await RenderPreviewAsync();
     }
 
@@ -505,6 +511,7 @@ public partial class MainView : UserControl
         bool showOriginal = CompareToggle.IsChecked == true && _originalBmp != null;
         PreviewImage.Source = showOriginal ? _originalBmp : (_processedBmp ?? _originalBmp);
         OriginalBadge.IsVisible = showOriginal;
+        UpdateSplit();
     }
 
     void StartThumbnails()
@@ -535,11 +542,24 @@ public partial class MainView : UserControl
     {
         var sp = Storage;
         if (sp == null || _full == null) return;
-        var file = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
+        var export = CurrentExport();
+        string ext = export.Format == OutputFormat.Png ? "png" : "jpg";
+
+        IStorageFile? file = null;
+        if (_exportFolder != null)
+        {
+            try
+            {
+                string name = await UniqueNameAsync(_exportFolder, _fileName + "_snapo", ext);
+                file = await _exportFolder.CreateFileAsync(name);
+            }
+            catch (Exception ex) { SetStatus("Không ghi được vào thư mục đã chọn (" + ex.Message + "). Chọn nơi lưu khác."); }
+        }
+        file ??= await sp.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Lưu ảnh đã chỉnh",
             SuggestedFileName = _fileName + "_snapo",
-            DefaultExtension = "jpg",
+            DefaultExtension = ext,
             ShowOverwritePrompt = true,
             FileTypeChoices = new[]
             {
@@ -548,6 +568,10 @@ public partial class MainView : UserControl
             },
         });
         if (file == null) return;
+        // người dùng có thể đổi đuôi trong hộp thoại: theo đuôi file
+        if (file.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) export = new ExportOptions { Format = OutputFormat.Png, Quality = export.Quality, MaxSide = export.MaxSide, KeepMetadata = export.KeepMetadata };
+        else if (file.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || file.Name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+            export = new ExportOptions { Format = OutputFormat.Jpeg, Quality = export.Quality, MaxSide = export.MaxSide, KeepMetadata = export.KeepMetadata };
 
         var full = _full;
         var look = SelectedLook;
@@ -556,17 +580,16 @@ public partial class MainView : UserControl
         var tools = CurrentTools();
         var strokes = _strokes.ToArray();
         var srcFile = _srcFile;
-        var format = file.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? OutputFormat.Png : OutputFormat.Jpeg;
         try
         {
             BusyBar.IsVisible = true;
             SetStatus("Đang xử lý ảnh gốc độ phân giải đầy đủ...");
-            var bytes = await Task.Run(() => ImageCodec.Encode(
-                Pipeline.Run(full, look, opts, adv, tools, strokes.Length > 0 ? BrushMask.Build(strokes, full.Width, full.Height) : null), format, 93, srcFile));
+            var bytes = await Task.Run(() => ImageExporter.Export(
+                Pipeline.Run(full, look, opts, adv, tools, strokes.Length > 0 ? BrushMask.Build(strokes, full.Width, full.Height) : null), export, srcFile));
             await using var stream = await file.OpenWriteAsync();
             try { stream.SetLength(0); } catch { /* một số luồng không hỗ trợ */ }
             await stream.WriteAsync(bytes);
-            SetStatus($"Đã lưu: {file.Name}");
+            SetStatus($"Đã lưu: {file.Name} ({bytes.Length / 1024} KB)");
         }
         catch (Exception ex)
         {
@@ -582,7 +605,25 @@ public partial class MainView : UserControl
 
     async Task RunBatchAsync()
     {
-        if (_batchFolder == null || _batchFiles.Count == 0 || _busyBatch) return;
+        if (_batchFiles.Count == 0 || _busyBatch) return;
+        var sp = Storage;
+        if (sp == null) return;
+
+        // thư mục kết quả: thư mục ảnh/Snapo, hoặc (khi chọn rời từng ảnh) một thư mục do người dùng chọn
+        IStorageFolder? outFolder = _batchOutFolder;
+        try
+        {
+            if (outFolder == null && _batchFolder != null)
+                outFolder = await _batchFolder.CreateFolderAsync("Snapo");
+            if (outFolder == null)
+            {
+                var pick = await sp.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Chọn thư mục để lưu ảnh kết quả", AllowMultiple = false });
+                if (pick.Count == 0) return;
+                outFolder = pick[0];
+            }
+        }
+        catch (Exception ex) { SetStatus("Không tạo được thư mục kết quả: " + ex.Message); return; }
+
         _busyBatch = true;
         _batchCts = new CancellationTokenSource();
         var token = _batchCts.Token;
@@ -592,59 +633,82 @@ public partial class MainView : UserControl
         var opts = CurrentOptions();
         var adv = CurrentAdvanced(forBatch: true);
         var tools = CurrentTools();
+        var export = CurrentExport();
+        string ext = export.Format == OutputFormat.Png ? "png" : "jpg";
 
         BatchPanel.IsVisible = true;
         BatchProgress.Maximum = files.Count;
         BatchProgress.Value = 0;
+        BatchTotalBar.Maximum = files.Count; BatchTotalBar.Value = 0;
+        BatchItemBar.IsIndeterminate = false;
+        BatchRunButton.IsEnabled = false; BatchStopButton.IsEnabled = true;
+        BatchPickButton.IsEnabled = BatchFolderButton.IsEnabled = false;
         BatchButton.IsEnabled = false;
         OpenButton.IsEnabled = OpenFolderButton.IsEnabled = false;
 
-        int ok = 0, fail = 0;
+        var report = new System.Text.StringBuilder();
+        int ok = 0, fail = 0, done = 0;
+        var started = DateTime.Now;
         try
         {
-            var outFolder = await _batchFolder.CreateFolderAsync("Snapo")
-                ?? throw new IOException("Không tạo được thư mục “Snapo”.");
-
             for (int i = 0; i < files.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var f = files[i];
                 SetStatus($"Đang xử lý {i + 1}/{files.Count}: {f.Name}");
+                BatchCurrentText.Text = $"Đang xử lý {i + 1}/{files.Count}: {f.Name}";
+                BatchItemBar.IsIndeterminate = true;
                 try
                 {
                     byte[] bytes;
                     await using (var rs = await f.OpenReadAsync())
                     {
                         byte[]? srcBytes = null;
-                        var img = await Task.Run(() => ImageCodec.Load(rs, out srcBytes));
-                        bytes = await Task.Run(() => ImageCodec.Encode(Pipeline.Run(img, look, opts, adv, tools, null, token), OutputFormat.Jpeg, 93, srcBytes));
+                        var img = await Task.Run(() => ImageCodec.Load(rs, out srcBytes), token);
+                        bytes = await Task.Run(() => ImageExporter.Export(Pipeline.Run(img, look, opts, adv, tools, null, token), export, srcBytes), token);
                     }
-                    var outFile = await outFolder.CreateFileAsync(Path.GetFileNameWithoutExtension(f.Name) + "_snapo.jpg")
+                    string outName = await UniqueNameAsync(outFolder, Path.GetFileNameWithoutExtension(f.Name) + "_snapo", ext);
+                    var outFile = await outFolder.CreateFileAsync(outName)
                         ?? throw new IOException("Không tạo được file kết quả.");
                     await using var ws = await outFile.OpenWriteAsync();
                     try { ws.SetLength(0); } catch { }
                     await ws.WriteAsync(bytes, token);
                     ok++;
+                    report.AppendLine($"OK    {f.Name} -> {outName}");
                 }
                 catch (OperationCanceledException) { throw; }
-                catch { fail++; }
-                BatchProgress.Value = i + 1;
+                catch (Exception ex) { fail++; report.AppendLine($"LỖI   {f.Name}: {ex.Message}"); }
+                done = i + 1;
+                BatchProgress.Value = done; BatchTotalBar.Value = done;
+                BatchReport.Text = report.ToString();
             }
-            SetStatus($"Xong! {ok} ảnh đã lưu vào thư mục “Snapo”" + (fail > 0 ? $", {fail} ảnh bị lỗi." : "."));
+            string secs = (DateTime.Now - started).TotalSeconds.ToString("0");
+            string msg = $"Xong! {ok} ảnh đã lưu vào thư mục “{outFolder.Name}”" + (fail > 0 ? $", {fail} ảnh bị lỗi." : ".") + $" (mất {secs} giây)";
+            report.AppendLine(); report.AppendLine(msg);
+            SetStatus(msg);
         }
         catch (OperationCanceledException)
         {
-            SetStatus($"Đã dừng. {ok} ảnh đã được lưu.");
+            string msg = $"Đã dừng. {ok} ảnh đã được lưu, {files.Count - done} ảnh chưa xử lý.";
+            report.AppendLine(); report.AppendLine(msg);
+            SetStatus(msg);
         }
         catch (Exception ex)
         {
+            report.AppendLine("Lỗi xử lý hàng loạt: " + ex.Message);
             SetStatus("Lỗi xử lý hàng loạt: " + ex.Message);
         }
         finally
         {
             _busyBatch = false;
+            BatchReport.Text = report.ToString();
             BatchPanel.IsVisible = false;
+            BatchItemBar.IsIndeterminate = false; BatchItemBar.Value = 0;
+            BatchCurrentText.Text = "";
             BatchButton.IsEnabled = _batchFiles.Count > 0;
+            BatchStopButton.IsEnabled = false;
+            BatchPickButton.IsEnabled = BatchFolderButton.IsEnabled = true;
+            BatchRunButton.IsEnabled = _batchFiles.Count > 0;
             OpenButton.IsEnabled = OpenFolderButton.IsEnabled = true;
             _batchCts?.Dispose();
             _batchCts = null;
@@ -730,7 +794,6 @@ public partial class MainView : UserControl
 
     // ---------- Hộp công cụ, bảng điều khiển, biểu đồ sáng ----------
 
-    void OpenPanel(Expander p) => p.IsExpanded = true;
 
     void SetTool(Tool t)
     {
@@ -805,7 +868,8 @@ public partial class MainView : UserControl
             case Key.D1 when ctrl: case Key.NumPad1 when ctrl: ZoomToActual(); e.Handled = true; break;
             case Key.OemPlus when ctrl: case Key.Add when ctrl: ZoomAt(HostCenter(), 1.4); e.Handled = true; break;
             case Key.OemMinus when ctrl: case Key.Subtract when ctrl: ZoomAt(HostCenter(), 1 / 1.4); e.Handled = true; break;
-            case Key.Z when ctrl: if (PersonUndoButton.IsEnabled) UndoRemoval(); e.Handled = true; break;
+            case Key.Z when ctrl: UndoAny(); e.Handled = true; break;
+            case Key.Y when ctrl: RedoAny(); e.Handled = true; break;
             case Key.H when !ctrl: SetTool(Tool.Hand); e.Handled = true; break;
             case Key.Z when !ctrl: SetTool(Tool.Zoom); e.Handled = true; break;
             case Key.J when !ctrl: SetTool(Tool.Brush); e.Handled = true; break;
@@ -1062,6 +1126,8 @@ public partial class MainView : UserControl
             if (_undoFull.Count > 3) _undoFull.RemoveAt(0);
             ApplyNewFull(result);
             PersonUndoButton.IsEnabled = true;
+            _lastWasRemoval = true;
+            UpdateHistoryUi();
             PersonStatus.Text = "Đã xóa. Nếu chưa ưng ý bấm “Hoàn tác”, hoặc tô thêm bằng cọ để sửa chỗ còn sót.";
         }
         catch (Exception ex)
@@ -1361,6 +1427,7 @@ public partial class MainView : UserControl
             SaveButton.IsVisible = false;   // điện thoại: dùng menu Tệp > Lưu ảnh để thanh menu đủ chỗ
             ToolHintText.IsVisible = false;
         }
+        ApplyShellLayout(wide);
         ClampPan();
         ApplyZoomTransform();
     }
@@ -1446,6 +1513,7 @@ public partial class MainView : UserControl
     {
         ZoomLayer.RenderTransform = new MatrixTransform(new Matrix(_zoom, 0, 0, _zoom, _panX, _panY));
         ZoomFitButton.Content = $"{(int)Math.Round(_zoom * 100)}%";
+        UpdateSplit();
     }
 
     void ClampPan()

@@ -83,6 +83,38 @@ finally
     try { Directory.Delete(dir, true); } catch { /* bỏ qua */ }
 }
 
+
+Console.WriteLine("Cài đặt và ảnh gần đây");
+var sdir = Path.Combine(Path.GetTempPath(), "snapo-set-" + Guid.NewGuid().ToString("N"));
+try
+{
+    var store = new SettingsStore(Path.Combine(sdir, "settings.json"));
+    var def = store.Load();
+    Check(def.ExportQuality == 93 && def.ExportFormat == "jpg" && def.KeepMetadata, "cài đặt: chưa có file thì dùng mặc định");
+    store.Save(new AppSettings { ExportFormat = "png", ExportQuality = 500, ExportMaxSide = 100, KeepMetadata = false, LastSaveFolder = "D:/Anh" });
+    var back = store.Load();
+    Check(back.ExportFormat == "png" && back.ExportQuality == 100 && back.ExportMaxSide == 256 && !back.KeepMetadata && back.LastSaveFolder == "D:/Anh", "cài đặt: lưu rồi đọc lại, giá trị vượt mức được kéo về giới hạn");
+    File.WriteAllText(Path.Combine(sdir, "settings.json"), "{ không phải json");
+    Check(store.Load().ExportQuality == 93, "cài đặt: file hỏng thì dùng mặc định, không ném lỗi");
+
+    var rec = new RecentFiles(sdir, max: 3);
+    var thumb = new byte[] { 1, 2, 3, 4 };
+    rec.Add("file:///a.jpg", "a", thumb); rec.Add("file:///b.jpg", "b", null); rec.Add("file:///c.jpg", "c", thumb);
+    rec.Add("file:///a.jpg", "a", thumb);
+    Check(rec.Items.Count == 3 && rec.Items[0].Uri == "file:///a.jpg" && rec.Items[1].Uri == "file:///c.jpg", "ảnh gần đây: mở lại ảnh cũ thì đưa lên đầu, không trùng");
+    rec.Add("file:///d.jpg", "d", null);
+    Check(rec.Items.Count == 3 && rec.Items.All(i => i.Uri != "file:///b.jpg"), "ảnh gần đây: vượt giới hạn thì bỏ ảnh cũ nhất");
+    string? thumbPath = rec.Items.First(i => i.Uri == "file:///a.jpg").ThumbPath;
+    Check(thumbPath != null && File.Exists(thumbPath), "ảnh gần đây: ghi ảnh thu nhỏ");
+    var reload = new RecentFiles(sdir, max: 3);
+    Check(reload.Items.Count == 3 && reload.Items[0].Uri == "file:///d.jpg", "ảnh gần đây: tắt mở lại vẫn còn");
+    rec.Remove("file:///a.jpg");
+    Check(rec.Items.All(i => i.Uri != "file:///a.jpg") && !File.Exists(thumbPath!), "ảnh gần đây: xóa một mục kèm ảnh thu nhỏ");
+    rec.Clear();
+    Check(rec.Items.Count == 0 && new RecentFiles(sdir).Items.Count == 0, "ảnh gần đây: xóa hết");
+}
+finally { try { Directory.Delete(sdir, true); } catch { } }
+
 Console.WriteLine(failures == 0 ? "\nTất cả đạt" : $"\n{failures} lỗi");
 return failures == 0 ? 0 : 1;
 
