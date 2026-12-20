@@ -199,7 +199,7 @@ public partial class MainView : UserControl
         Loaded += (_, _) => Focus();
 
         SetupZoom();
-        PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyLayout(Bounds.Width >= 880); };
+        PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) { ApplyLayout(Bounds.Width >= 880); if (_wide) BrandBox.IsVisible = Bounds.Width >= 1260; } };
 
         SetupShell();
         SetupHistory();

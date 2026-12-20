@@ -134,7 +134,8 @@ public partial class MainView
         LibraryPage.IsVisible = page == AppPage.Library;
         SettingsPage.IsVisible = page == AppPage.Settings;
         bool edit = page == AppPage.Edit;
-        ZoomGroup.IsVisible = edit;
+        ZoomGroup.IsVisible = edit && _wide;
+        OptionsBar.IsVisible = edit;
         SplitToggle.IsVisible = edit;
         UndoButton.IsVisible = RedoButton.IsVisible = HistoryButton.IsVisible = ResetAllButton.IsVisible = edit;
         if (page == AppPage.Home || page == AppPage.Library) RefreshRecent();
@@ -603,7 +604,7 @@ public partial class MainView
     void UpdateDocUi()
     {
         DocCloseButton.IsEnabled = _docs.Count > 0;
-        FilmBar.IsVisible = _docs.Count > 0 || _wide;
+        FilmBar.IsVisible = _wide ? _docs.Count > 0 : _docs.Count > 1;
     }
 
     // ----- dùng cho kiểm tra tự động -----
@@ -628,7 +629,10 @@ public partial class MainView
         {
             NavHost.Child = NavPill;
             NavBottom.IsVisible = false;
-            foreach (var b in _navButtons) { b.Padding = new Thickness(14, 7); b.FontSize = 13; }
+            foreach (var b in _navButtons) { b.Padding = new Thickness(10, 6); b.FontSize = 12; }
+            ZoomGroup.IsVisible = _page == AppPage.Edit;
+            ResetAllButton.Content = "Đặt lại tất cả";
+            SplitToggle.Content = "Trước | Sau";
         }
         else
         {
@@ -641,7 +645,11 @@ public partial class MainView
             NavBottom.Child = _navScroll;
             NavBottom.IsVisible = true;
             foreach (var b in _navButtons) { b.Padding = new Thickness(12, 10); b.FontSize = 12; }
+            ZoomGroup.IsVisible = false;
+            ResetAllButton.Content = "Đặt lại";
+            SplitToggle.Content = "Trước|Sau";
         }
+        BrandBox.IsVisible = wide && Bounds.Width >= 1260;
         UpdateDocUi();
     }
 }

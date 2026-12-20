@@ -2,6 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Snapo.App.App"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#23272C" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#2A2F35" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#2A2F35" />
+    <SolidColorBrush x:Key="ExpanderContentBackground" Color="#1C1F23" />
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
