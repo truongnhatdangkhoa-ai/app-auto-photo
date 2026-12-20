@@ -1,6 +1,7 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Snapo.Core;
+using Snapo.Services;
 
 namespace Snapo.App;
 
@@ -10,46 +11,29 @@ namespace Snapo.App;
 /// </summary>
 public static class PersonService
 {
-    public const string ModelUrl = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net_human_seg.onnx";
-    public const long ModelBytes = 175997641;
-
+    static ModelManager _manager = new(ModelManager.DefaultDirectory);
+    static readonly ModelInfo Info = ModelCatalog.HumanSeg;
     static InferenceSession? _session;
     static readonly object Gate = new();
 
-    public static string ModelPath { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SnapoPhoto", "models", "u2net_human_seg.onnx");
-
-    public static bool IsModelReady => File.Exists(ModelPath) && new FileInfo(ModelPath).Length == ModelBytes;
-
-    public static async Task EnsureModelAsync(IProgress<double>? progress, CancellationToken ct)
+    /// <summary>Đường dẫn file mô hình. Đặt lại để dùng thư mục khác (kiểm thử).</summary>
+    public static string ModelPath
     {
-        if (IsModelReady) { progress?.Report(1); return; }
-        Directory.CreateDirectory(Path.GetDirectoryName(ModelPath)!);
-        var part = ModelPath + ".part";
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("SnapoPhoto");
-        using var resp = await http.GetAsync(ModelUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-        resp.EnsureSuccessStatusCode();
-        long total = resp.Content.Headers.ContentLength ?? ModelBytes;
-        await using (var src = await resp.Content.ReadAsStreamAsync(ct))
-        await using (var dst = File.Create(part))
-        {
-            var buf = new byte[81920];
-            long done = 0; int n;
-            while ((n = await src.ReadAsync(buf, ct)) > 0)
-            {
-                await dst.WriteAsync(buf.AsMemory(0, n), ct);
-                done += n;
-                progress?.Report(Math.Min(1.0, (double)done / total));
-            }
-        }
-        if (new FileInfo(part).Length != ModelBytes)
-        {
-            File.Delete(part);
-            throw new IOException("Tải mô hình bị thiếu, hãy kiểm tra mạng rồi thử lại.");
-        }
-        File.Move(part, ModelPath, true);
-        progress?.Report(1);
+        get => _manager.PathOf(Info);
+        set { lock (Gate) { _session?.Dispose(); _session = null; } _manager = new ModelManager(Path.GetDirectoryName(value)!); }
+    }
+
+    public static ModelManager Manager => _manager;
+    public static bool IsModelReady => _manager.IsReady(Info);
+
+    /// <summary>Tải mô hình nếu chưa có (kiểm tra dung lượng + SHA-256). progress: 0..1.</summary>
+    public static Task EnsureModelAsync(IProgress<double>? progress, CancellationToken ct) => _manager.EnsureAsync(Info, progress, ct);
+
+    /// <summary>Xóa mô hình khỏi máy, trả về số byte đã giải phóng.</summary>
+    public static long DeleteModel()
+    {
+        lock (Gate) { _session?.Dispose(); _session = null; }
+        return _manager.Delete(Info);
     }
 
     /// <summary>Trả về mặt nạ "người" (cùng cỡ ảnh đưa vào, 255 = người) đã tách thành vùng liền nhau.</summary>

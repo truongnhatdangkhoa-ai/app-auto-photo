@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Snapo.Core\Snapo.Core.csproj" />
     <ProjectReference Include="..\Snapo.Imaging\Snapo.Imaging.csproj" />
+    <ProjectReference Include="..\Snapo.Services\Snapo.Services.csproj" />
   </ItemGroup>
 
 </Project>
