@@ -47,6 +47,8 @@ public partial class MainView : UserControl
     Avalonia.Controls.Shapes.Polyline? _currentLine;
     bool _brushOn;
     PixelImage? _orig0;
+    byte[]? _srcFile;
+    CancellationTokenSource? _renderCts;
     readonly List<PixelImage> _undoFull = new();
     int[]? _pLabels; int _pW, _pH;
     readonly HashSet<int> _pSel = new();
@@ -327,8 +329,9 @@ public partial class MainView : UserControl
             BusyBar.IsVisible = true;
             SetStatus($"Đang mở {file.Name}...");
             await using var stream = await file.OpenReadAsync();
-            var img = await Task.Run(() => ImageCodec.Load(stream));
-            await LoadImageAsync(img, file.Name);
+            byte[]? srcBytes = null;
+            var img = await Task.Run(() => ImageCodec.Load(stream, out srcBytes));
+            await LoadImageAsync(img, file.Name, srcBytes);
         }
         catch (Exception ex)
         {
@@ -338,9 +341,10 @@ public partial class MainView : UserControl
     }
 
     /// <summary>Đưa một ảnh đã giải mã vào màn hình chỉnh sửa (cũng dùng cho kiểm tra tự động).</summary>
-    public async Task LoadImageAsync(PixelImage img, string fileName)
+    public async Task LoadImageAsync(PixelImage img, string fileName, byte[]? sourceFile = null)
     {
         _full = img;
+        _srcFile = sourceFile;
         _orig0 = img;
         _undoFull.Clear();
         PersonUndoButton.IsEnabled = false;
@@ -451,6 +455,9 @@ public partial class MainView : UserControl
         var src = _preview;
         if (src == null) return;
         int version = ++_renderVersion;
+        _renderCts?.Cancel();
+        var cts = _renderCts = new CancellationTokenSource();
+        var ct = cts.Token;
         var look = SelectedLook;
         var opts = CurrentOptions();
         var adv = CurrentAdvanced();
@@ -461,13 +468,13 @@ public partial class MainView : UserControl
         {
             var (result, notes, hist) = await Task.Run(() =>
             {
-                var r = Pipeline.Run(src, look, opts, adv, tools,
-                    strokes.Length > 0 ? BrushMask.Build(strokes, src.Width, src.Height) : null);
                 string? n = null;
-                if (adv.AutoEnhance && adv.AutoStrength > 0)
-                    n = "App đã làm:\n• " + string.Join("\n• ", AutoPro.Plan(src).Notes);
+                var r = Pipeline.Run(src, look, opts, adv, tools,
+                    strokes.Length > 0 ? BrushMask.Build(strokes, src.Width, src.Height) : null, ct,
+                    plan => n = "App đã làm:\n• " + string.Join("\n• ", plan.Notes));
+                ct.ThrowIfCancellationRequested();
                 return (r, n, Histogram(r));
-            });
+            }, ct);
             if (version != _renderVersion) return;
             AutoNotes.Text = notes ?? (adv.AutoEnhance ? "Mức tự động đang là 0%." : "Đang tắt.");
             _hist = hist;
@@ -477,6 +484,10 @@ public partial class MainView : UserControl
             ShowCurrent();
             old?.Dispose();
         }
+        catch (OperationCanceledException)
+        {
+            // có thay đổi mới hơn: bỏ lần dựng cũ
+        }
         catch (Exception ex)
         {
             SetStatus("Lỗi khi xử lý: " + ex.Message);
@@ -484,6 +495,8 @@ public partial class MainView : UserControl
         finally
         {
             if (version == _renderVersion) BusyBar.IsVisible = false;
+            if (ReferenceEquals(_renderCts, cts)) _renderCts = null;
+            cts.Dispose();
         }
     }
 
@@ -542,13 +555,14 @@ public partial class MainView : UserControl
         var adv = CurrentAdvanced();
         var tools = CurrentTools();
         var strokes = _strokes.ToArray();
+        var srcFile = _srcFile;
         var format = file.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? OutputFormat.Png : OutputFormat.Jpeg;
         try
         {
             BusyBar.IsVisible = true;
             SetStatus("Đang xử lý ảnh gốc độ phân giải đầy đủ...");
             var bytes = await Task.Run(() => ImageCodec.Encode(
-                Pipeline.Run(full, look, opts, adv, tools, strokes.Length > 0 ? BrushMask.Build(strokes, full.Width, full.Height) : null), format));
+                Pipeline.Run(full, look, opts, adv, tools, strokes.Length > 0 ? BrushMask.Build(strokes, full.Width, full.Height) : null), format, 93, srcFile));
             await using var stream = await file.OpenWriteAsync();
             try { stream.SetLength(0); } catch { /* một số luồng không hỗ trợ */ }
             await stream.WriteAsync(bytes);
@@ -601,8 +615,9 @@ public partial class MainView : UserControl
                     byte[] bytes;
                     await using (var rs = await f.OpenReadAsync())
                     {
-                        var img = await Task.Run(() => ImageCodec.Load(rs));
-                        bytes = await Task.Run(() => ImageCodec.Encode(Pipeline.Run(img, look, opts, adv, tools), OutputFormat.Jpeg));
+                        byte[]? srcBytes = null;
+                        var img = await Task.Run(() => ImageCodec.Load(rs, out srcBytes));
+                        bytes = await Task.Run(() => ImageCodec.Encode(Pipeline.Run(img, look, opts, adv, tools, null, token), OutputFormat.Jpeg, 93, srcBytes));
                     }
                     var outFile = await outFolder.CreateFileAsync(Path.GetFileNameWithoutExtension(f.Name) + "_snapo.jpg")
                         ?? throw new IOException("Không tạo được file kết quả.");

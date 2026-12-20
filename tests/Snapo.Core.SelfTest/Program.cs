@@ -574,6 +574,68 @@ static class SelfTests
             Check(sel[20 * rw + 40] == 255 && sel[10 * rw + 10] == 0, "vùng: trích đúng vùng đã chọn");
         }
 
+
+        Console.WriteLine("Lịch sử, EXIF, hủy xử lý");
+        {
+            var hist = new UndoHistory<int>(5);
+            hist.Reset(0);
+            hist.Push(1, "a"); hist.Push(2, "b"); hist.Push(2, "trùng");
+            Check(hist.Count == 3 && hist.Current == 2, "lịch sử: bỏ qua trạng thái trùng");
+            Check(hist.Undo() == 1 && hist.Undo() == 0 && !hist.CanUndo, "lịch sử: hoàn tác tới bước đầu thì dừng");
+            Check(hist.Redo() == 1 && hist.CanRedo, "lịch sử: làm lại");
+            hist.Push(9, "rẽ nhánh");
+            Check(!hist.CanRedo && hist.Count == 3 && hist.Current == 9, "lịch sử: sửa sau khi hoàn tác thì bỏ các bước làm lại cũ");
+            Check(hist.JumpTo(0) == 0 && hist.Index == 0, "lịch sử: nhảy tới bước bất kỳ");
+            for (int i = 100; i < 110; i++) hist.Push(i, "x" + i);
+            Check(hist.Count == 5 && hist.Current == 109, "lịch sử: giới hạn dung lượng, giữ bước mới nhất");
+            bool undoThrew = false; var h2 = new UndoHistory<int>(); h2.Reset(1);
+            try { h2.Undo(); } catch (InvalidOperationException) { undoThrew = true; }
+            Check(undoThrew, "lịch sử: hoàn tác khi hết bước thì báo lỗi rõ ràng");
+
+            // EXIF: JPEG giả có JFIF + APP1 Exif (little-endian, Orientation = 6) + dữ liệu ảnh
+            byte[] MakeJpeg(bool withExif, byte orientation)
+            {
+                var m = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0 };
+                if (withExif)
+                {
+                    var tiff = new List<byte> { (byte)'I', (byte)'I', 0x2A, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, orientation, 0, 0, 0, 0, 0, 0, 0 };
+                    int len = 2 + 6 + tiff.Count;
+                    m.AddRange(new byte[] { 0xFF, 0xE1, (byte)(len >> 8), (byte)len, (byte)'E', (byte)'x', (byte)'i', (byte)'f', 0, 0 });
+                    m.AddRange(tiff);
+                }
+                m.AddRange(new byte[] { 0xFF, 0xDB, 0, 4, 1, 2, 0xFF, 0xDA, 0, 4, 9, 9, 0x11, 0x22, 0xFF, 0xD9 });
+                return m.ToArray();
+            }
+            var orig = MakeJpeg(true, 6);
+            var exp = JpegMetadata.ExtractExif(orig);
+            Check(exp != null && exp.Length > 20, "EXIF: tìm thấy đoạn APP1 trong ảnh gốc");
+            Check(JpegMetadata.ExtractExif(MakeJpeg(false, 1)) == null, "EXIF: ảnh không có EXIF thì trả null");
+            var reset = JpegMetadata.ResetOrientation(exp!);
+            Check(reset[10 + 8 + 2 + 2 + 8 + 2 + 2 - 2 + 0] == 1 || reset.AsSpan().IndexOf(new byte[] { 0x12, 0x01, 3, 0, 1, 0, 0, 0, 1, 0 }) > 0, "EXIF: đặt hướng ảnh về 1");
+            Check(exp.AsSpan().IndexOf(new byte[] { 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0 }) > 0, "EXIF: không sửa bản gốc (chỉ sửa bản sao)");
+            var outJpeg = MakeJpeg(false, 1);
+            var merged = JpegMetadata.CopyExif(orig, outJpeg);
+            var exBack = JpegMetadata.ExtractExif(merged);
+            Check(exBack != null && exBack.Length == exp.Length && merged[0] == 0xFF && merged[1] == 0xD8 && merged[2] == 0xFF && merged[3] == 0xE0, "EXIF: sao sang ảnh xuất, JFIF vẫn đứng trước");
+            Check(merged.AsSpan().IndexOf(new byte[] { 0xFF, 0xDA }) > 0 && merged[^2] == 0xFF && merged[^1] == 0xD9 && merged.Length == outJpeg.Length + exp.Length, "EXIF: dữ liệu ảnh còn nguyên");
+            var twice = JpegMetadata.CopyExif(orig, merged);
+            Check(twice.Length == merged.Length, "EXIF: sao hai lần không nhân đôi đoạn Exif");
+            Check(JpegMetadata.CopyExif(MakeJpeg(false, 1), outJpeg).Length == outJpeg.Length, "EXIF: gốc không có EXIF thì giữ nguyên ảnh xuất");
+            Check(JpegMetadata.ExtractExif(new byte[] { 1, 2, 3 }) == null, "EXIF: dữ liệu không phải JPEG không gây lỗi");
+
+            // Hủy giữa chừng + kế hoạch tự động chỉ phân tích một lần
+            var cimg = new PixelImage(600, 400);
+            for (int i = 0; i < cimg.Rgba.Length; i += 4) { cimg.Rgba[i] = 100; cimg.Rgba[i + 1] = 120; cimg.Rgba[i + 2] = 140; cimg.Rgba[i + 3] = 255; }
+            using var cancelSrc = new CancellationTokenSource(); cancelSrc.Cancel();
+            bool cancelled = false;
+            try { Pipeline.Run(cimg, Looks.Auto, null, new AdvancedOptions { Denoise = 0.5, Sharpen = 0.5 }, null, null, cancelSrc.Token); } catch (OperationCanceledException) { cancelled = true; }
+            Check(cancelled, "hủy xử lý: ném OperationCanceledException khi đã hủy");
+            int plans = 0;
+            var withPlan = Pipeline.Run(cimg, Looks.Auto, null, new AdvancedOptions { AutoEnhance = true }, null, null, default, _ => plans++);
+            var noCb = Pipeline.Run(cimg, Looks.Auto, null, new AdvancedOptions { AutoEnhance = true });
+            Check(plans == 1 && withPlan.Rgba.AsSpan().SequenceEqual(noCb.Rgba), "tự động: chỉ phân tích một lần, kết quả giống hệt khi không có callback");
+        }
+
         Console.WriteLine("Hiệu năng (ảnh 12 MP)");
         var huge = Landscape(4000, 3000);
         var sw = Stopwatch.StartNew();

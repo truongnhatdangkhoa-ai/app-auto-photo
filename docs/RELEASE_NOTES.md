@@ -1,3 +1,17 @@
+## Snapo Photo 1.7.0
+
+Bản nền móng cho 2.0 (giao diện mới sẽ đến ở bản sau). Không đổi cách dùng, nhưng app nhẹ và đáng tin hơn.
+
+- **Ít tốn RAM hơn khi xử lý ảnh lớn:** RAM đỉnh giảm khoảng 34% với ảnh 4000×3000 (677 → 448 MB) và khoảng 35% với ảnh 8000×6000 (2,6 GB → 1,7 GB); thời gian xử lý không đổi. Kết quả điểm ảnh giữ nguyên.
+- **Kéo thanh trượt mượt hơn:** lần xử lý cũ được hủy ngay khi có thay đổi mới thay vì chạy hết; chế độ tự động chỉ phân tích ảnh một lần mỗi lần dựng.
+- **Giữ thông tin ảnh gốc khi lưu:** ảnh JPEG lưu ra giữ lại EXIF (ngày chụp, máy ảnh, GPS...); hướng ảnh được đặt về chuẩn vì app đã xoay đúng chiều.
+- **Quản lý mô hình AI chặt chẽ hơn:** kiểm tra dung lượng và mã SHA-256 sau khi tải, báo lỗi rõ khi tải thiếu hoặc sai, dọn file tạm; mô hình đã tải từ bản cũ vẫn dùng được, không phải tải lại. Đã có sẵn chức năng xóa mô hình (màn hình quản lý sẽ có ở bản sau).
+- Bên trong: lịch sử chỉnh sửa Undo/Redo có tên (dùng cho giao diện mới), bộ xuất ảnh có chọn chất lượng và kích thước tối đa, dự án `Snapo.Services` và bộ kiểm thử riêng.
+
+### Giới hạn cần biết
+- Ảnh được xuất nhỏ hơn bản gốc vẫn mang thông tin kích thước cũ trong EXIF (không ảnh hưởng hiển thị).
+- Chưa đo trên điện thoại thật; số liệu RAM ở trên đo trên máy tính 2 nhân.
+
 ## Snapo Photo 1.6.1
 
 - **Sửa lỗi tự cập nhật trên Windows:** script cập nhật giờ chờ app thoát hẳn (theo mã tiến trình) rồi mới chép đè, sau đó so sánh từng byte file SnapoPhoto.exe để chắc chắn đã thay bản mới, thử lại đến khi xong, rồi mới mở lại app. Nhật ký ghi ở `%TEMP%\SnapoPhoto-update\update.log` để dò lỗi nếu còn xảy ra.
