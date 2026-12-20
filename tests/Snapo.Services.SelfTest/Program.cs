@@ -115,6 +115,47 @@ try
 }
 finally { try { Directory.Delete(sdir, true); } catch { } }
 
+
+Console.WriteLine("Dự án .snapo và bản nháp");
+{
+    var pdir = Path.Combine(Path.GetTempPath(), "snapo-proj-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var srcBytes = new byte[5000]; new Random(3).NextBytes(srcBytes);
+        var pd = new ProjectData
+        {
+            AppVersion = "1.9.0", SourceName = "anh.jpg", SourceUri = "file:///x/anh.jpg", SourceBytes = srcBytes.Length,
+            SourceSha256 = ProjectStore.Sha256Of(srcBytes),
+            Values = { ["ExposureSlider"] = "12.5", ["look"] = "3", ["WatermarkText"] = "Đà Lạt 2026" },
+            Strokes = { new StrokeData { Radius = 0.02, Points = new[] { 0.1, 0.2, 0.3, 0.4 } } },
+        };
+        var path = Path.Combine(pdir, "a", "du-an" + ProjectStore.Extension);
+        ProjectStore.Save(path, pd);
+        var back = ProjectStore.Load(path);
+        Check(back.SourceSha256 == pd.SourceSha256 && back.Values["ExposureSlider"] == "12.5" && back.Values["WatermarkText"] == "Đà Lạt 2026", "dự án: ghi rồi đọc lại đủ thông số (có tiếng Việt)");
+        Check(back.Strokes.Count == 1 && back.Strokes[0].Points.Length == 4 && Math.Abs(back.Strokes[0].Radius - 0.02) < 1e-12, "dự án: nét cọ được giữ nguyên");
+        Check(!File.Exists(path + ".tmp"), "dự án: không để lại file tạm");
+        Check(!File.ReadAllText(path).Contains("Rgba"), "dự án: không chứa dữ liệu ảnh");
+
+        bool bad = false; try { ProjectStore.Deserialize(System.Text.Encoding.UTF8.GetBytes("{ không phải json")); } catch (ProjectFormatException) { bad = true; }
+        Check(bad, "dự án: file hỏng báo lỗi rõ ràng");
+        bool newer = false; try { ProjectStore.Deserialize(System.Text.Encoding.UTF8.GetBytes("{\"FormatVersion\": 99}")); } catch (ProjectFormatException ex) { newer = ex.Message.Contains("mới hơn"); }
+        Check(newer, "dự án: định dạng mới hơn thì yêu cầu cập nhật app");
+        var odd = ProjectStore.Deserialize(System.Text.Encoding.UTF8.GetBytes("{\"FormatVersion\":1,\"Strokes\":[{\"Radius\":0.1,\"Points\":[1,2,3]},{\"Radius\":0.1,\"Points\":[]}]}"));
+        Check(odd.Strokes.Count == 1 && odd.Strokes[0].Points.Length == 2, "dự án: nét cọ lỗi bị loại, số lẻ được cắt gọn");
+
+        var drafts = new DraftStore(Path.Combine(pdir, "drafts"));
+        Check(!drafts.Exists(pd.SourceSha256), "bản nháp: chưa có thì báo chưa có");
+        drafts.Write(pd);
+        Check(drafts.Exists(pd.SourceSha256) && drafts.Read(pd.SourceSha256)!.Values["look"] == "3", "bản nháp: ghi và đọc lại theo ảnh gốc");
+        Check(drafts.Purge(30) == 0 && drafts.Exists(pd.SourceSha256), "bản nháp: bản mới không bị dọn");
+        Check(drafts.Purge(30, DateTime.UtcNow.AddDays(60)) == 1 && !drafts.Exists(pd.SourceSha256), "bản nháp: bản quá cũ bị dọn");
+        drafts.Write(pd); drafts.Delete(pd.SourceSha256);
+        Check(!drafts.Exists(pd.SourceSha256), "bản nháp: xóa sau khi đã lưu dự án");
+    }
+    finally { try { Directory.Delete(pdir, true); } catch { } }
+}
+
 Console.WriteLine(failures == 0 ? "\nTất cả đạt" : $"\n{failures} lỗi");
 return failures == 0 ? 0 : 1;
 

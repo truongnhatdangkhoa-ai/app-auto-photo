@@ -15,6 +15,10 @@
             <MenuItem x:Name="MenuOpen" Header="Mở ảnh..." InputGesture="Ctrl+O" />
             <MenuItem x:Name="OpenFolderButton" Header="Mở thư mục ảnh..." />
             <MenuItem x:Name="MenuSave" Header="Lưu ảnh..." InputGesture="Ctrl+S" IsEnabled="False" />
+            <Separator />
+            <MenuItem x:Name="MenuSaveProject" Header="Lưu dự án (.snapo)..." IsEnabled="False" />
+            <MenuItem x:Name="MenuOpenProject" Header="Mở dự án (.snapo)..." />
+            <MenuItem x:Name="MenuRestoreDraft" Header="Khôi phục bản nháp tự lưu" IsEnabled="False" />
             <MenuItem x:Name="BatchButton" Header="Xử lý cả thư mục" IsEnabled="False" />
           </MenuItem>
           <MenuItem Header="Chỉnh sửa">
@@ -539,6 +543,7 @@
         <WrapPanel>
           <Button x:Name="HomeOpenButton" Content="Mở ảnh để chỉnh" Classes="primary" Padding="22,12" FontSize="15" Margin="0,0,10,10" />
           <Button x:Name="HomeFolderButton" Content="Mở thư mục ảnh" Padding="22,12" FontSize="15" Margin="0,0,10,10" />
+          <Button x:Name="HomeProjectButton" Content="Mở dự án (.snapo)" Padding="22,12" FontSize="15" Margin="0,0,10,10" />
           <Button x:Name="HomeBatchButton" Content="Xử lý hàng loạt" Padding="22,12" FontSize="15" Margin="0,0,10,10" />
         </WrapPanel>
         <TextBlock Text="Ảnh mở gần đây" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0" />

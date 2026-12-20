@@ -203,6 +203,7 @@ public partial class MainView : UserControl
 
         SetupShell();
         SetupHistory();
+        SetupProject();
         _ready = true;
     }
 

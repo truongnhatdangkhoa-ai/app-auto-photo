@@ -526,6 +526,8 @@ public partial class MainView
         UpdateDocUi();
         RememberRecent();
         UpdateExportEnabled();
+        _lastDraftKey = "";
+        RefreshDraftMenu();
     }
 
     void SaveCurrentDoc()
@@ -569,6 +571,7 @@ public partial class MainView
         finally { _loadingFromSwitch = false; }
         UpdateDocUi();
         UpdateExportEnabled();
+        RefreshDraftMenu();
     }
 
     void CloseCurrentDoc()
@@ -591,6 +594,8 @@ public partial class MainView
             _hist2 = new UndoHistory<EditSnapshot>(100);
             UpdateHistoryUi();
             SetStatus("Đã đóng ảnh. Bấm “Mở ảnh” để chọn ảnh khác.");
+            _srcFile = null;
+            RefreshDraftMenu();
             UpdateDocUi();
             UpdateExportEnabled();
             return;

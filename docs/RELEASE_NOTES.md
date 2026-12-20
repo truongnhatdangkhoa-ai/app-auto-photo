@@ -1,3 +1,16 @@
+## Snapo Photo 1.9.0
+
+Lưu việc đang làm dở và xử lý hàng loạt tốt hơn.
+
+- **Dự án .snapo:** Tệp > Lưu dự án / Mở dự án. File dự án chỉ ghi cách chỉnh (thông số, nét cọ) và dấu vết ảnh gốc, rất nhỏ, không chứa ảnh và không bao giờ ghi vào ảnh gốc. Mở lại tự tìm ảnh gốc; nếu mất thì app hỏi chọn lại và cảnh báo nếu ảnh khác lúc lưu.
+- **Bản nháp tự lưu:** mỗi 45 giây app lưu nháp cách chỉnh của ảnh đang mở; mở lại ảnh đó rồi chọn Tệp > Khôi phục bản nháp tự lưu. Bản nháp quá 30 ngày được dọn.
+- **Hàng loạt:** chọn nhiều ảnh rời hoặc cả thư mục, dùng định dạng/chất lượng/kích thước ở tab Xuất ảnh, tên file không trùng (_snapo, _snapo_2...), tiến độ tổng và từng ảnh, nút Dừng, báo cáo từng ảnh kèm lỗi.
+- Trang chủ có nút Mở dự án.
+
+### Giới hạn cần biết
+- Dự án nhớ cả thông số lẫn nét cọ nhưng không nhớ kết quả “Xóa người / vật” và “Thay nền” đã áp dụng (cần chạy lại sau khi mở).
+- Chưa thử trên máy Windows và điện thoại thật.
+
 ## Snapo Photo 1.8.0
 
 Giao diện mới, lấy cảm hứng từ các phần mềm chỉnh ảnh chuyên nghiệp (nền xám đen, màu nhấn xanh ngọc).

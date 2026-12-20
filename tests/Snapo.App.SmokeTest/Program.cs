@@ -109,7 +109,7 @@ try
     Pump(300);
     Shot(win, "01-desktop-trong");
 
-    PumpUntil(view.LoadImageAsync(scene, "canh-mau.jpg"), 30000);
+    PumpUntil(view.LoadImageAsync(scene, "canh-mau.jpg", jpegBytes), 30000);
     Pump(2500); // chờ ảnh thu nhỏ của các phong cách
     view.SelectLook("cinematic");
     Pump(1500);
@@ -185,6 +185,28 @@ try
     Check(Math.Abs(view.ExposureForTest - 30) < 0.01, "Làm lại đưa phơi sáng về 30");
     view.SetGradeForTest(0, 0, 0, 0);
     Pump(1500);
+
+    // --- Dự án .snapo và bản nháp ---
+    view.SetGradeForTest(exposure: 20, temperature: 0, clarity: 0, saturation: 0);
+    view.AddStrokeForTest(0.2, 0.3, 0.4, 0.35, 0.03);
+    Pump(800);
+    var projBytes = view.BuildProjectBytesForTest();
+    Check(projBytes.Length > 100 && projBytes.Length < 20000, $"dự án: tạo được file nhỏ gọn ({projBytes.Length} byte)");
+    view.ResetAllForTest();
+    Pump(600);
+    Check(Math.Abs(view.ExposureForTest) < 0.01, "đặt lại tất cả đưa phơi sáng về 0");
+    view.ApplyProjectBytesForTest(projBytes);
+    Pump(600);
+    Check(Math.Abs(view.ExposureForTest - 20) < 0.01 && view.StrokeCountForTest == 1, "mở lại dự án khôi phục thông số và nét cọ");
+    view.AutoSaveDraftForTest();
+    Check(view.DraftExistsForTest, "tự lưu bản nháp theo ảnh gốc");
+    view.ResetAllForTest();
+    Pump(500);
+    view.RestoreDraftForTest();
+    Pump(600);
+    Check(Math.Abs(view.ExposureForTest - 20) < 0.01, "khôi phục bản nháp đưa thông số về như cũ");
+    view.SetGradeForTest(0, 0, 0, 0);
+    Pump(800);
 
     // --- Trước / Sau ---
     view.SetSplitForTest(true, 0.45);
