@@ -1,3 +1,16 @@
+## Snapo Photo 2.0.0
+
+Bản hoàn thiện của đợt nâng cấp lớn (1.7 nền móng, 1.8 giao diện mới, 1.9 dự án và hàng loạt).
+
+- Giao diện chuyên nghiệp, hoàn tác/làm lại, nhiều ảnh, dự án .snapo, bản nháp tự lưu, xuất ảnh tùy chọn, trang AI Studio, hàng loạt có báo cáo: xem ghi chú các bản 1.7 đến 1.9 bên dưới.
+- **Nhẹ hơn:** RAM đỉnh khi xử lý ảnh lớn giảm khoảng 35% so với 1.6 (6000×4000: 1,3 GB xuống 0,86 GB; 8000×6000: 2,6 GB xuống 1,7 GB).
+- Tài liệu: README, `docs/ARCHITECTURE_2.0.md`, `docs/PHASE_REPORTS.md` (báo cáo từng giai đoạn, số đo và các việc chưa làm).
+
+### Giới hạn cần biết
+- Chưa có “Phục hồi ảnh cũ” và làm đẹp chân dung bằng AI (chưa có mô hình phù hợp đã kiểm chứng); mục này hiển thị là chưa có.
+- Chưa có bộ nhớ đệm theo bước nên kéo một thanh vẫn dựng lại cả chuỗi (ảnh xem trước nhỏ nên vẫn mượt).
+- Chưa thử trên máy Windows và điện thoại thật.
+
 ## Snapo Photo 1.9.0
 
 Lưu việc đang làm dở và xử lý hàng loạt tốt hơn.
