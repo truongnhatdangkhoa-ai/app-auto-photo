@@ -98,6 +98,7 @@ public static class Pipeline
             plan = AutoPro.Plan(img).Scaled(advanced.AutoStrength);
             onPlan?.Invoke(plan);
             if (!plan.Grade.IsNeutral) img = Next(img, ColorGrade.Apply(img, plan.Grade));   // sửa nền: cân bằng trắng, phơi sáng, vùng sáng / tối, màu
+            if (plan.FillLight > 0) img = Next(img, FillLight.Apply(img, plan.FillLight));  // ngược sáng: nâng vùng tối, giữ vùng sáng
             dehaze = Math.Max(dehaze, plan.Dehaze);
             denoise = Math.Max(denoise, plan.Denoise);
             tone = Math.Max(tone, plan.LocalTone);

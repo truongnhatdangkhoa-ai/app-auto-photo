@@ -21,7 +21,9 @@ internal sealed class WindowsUpdatePlatform : IUpdatePlatform
     public Task<string> ApplyAsync(string downloadedFile)
     {
         string? exe = Environment.ProcessPath;
-        string appDir = AppContext.BaseDirectory.TrimEnd('\\', '/');
+        // Thư mục chứa file SnapoPhoto.exe thật. Không dùng AppContext.BaseDirectory: bản đóng gói 1 file có giải nén thư viện gốc
+        // nên giá trị đó có thể là thư mục tạm, khiến bản mới bị chép vào thư mục tạm và exe thật không được thay.
+        string appDir = (Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory).TrimEnd('\\', '/');
         if (exe == null || !Path.GetFileName(exe).Equals("SnapoPhoto.exe", StringComparison.OrdinalIgnoreCase))
             return Task.FromResult("Đang chạy ở chế độ phát triển nên không tự cập nhật được.");
 

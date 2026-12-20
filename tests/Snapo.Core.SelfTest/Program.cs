@@ -519,6 +519,31 @@ static class SelfTests
             Check(Pipeline.Run(apDark, Looks.Auto, noInt, new AdvancedOptions { AutoEnhance = true, AutoStrength = 0 }).Rgba.SequenceEqual(Pipeline.Run(apDark, Looks.Auto, noInt, null).Rgba), "tự động: mức 0 thì không chỉnh");
             var apHalf = AutoPro.Plan(apDark).Scaled(0.5); var apFull = AutoPro.Plan(apDark);
             Check(Math.Abs(apHalf.Grade.Exposure - apFull.Grade.Exposure * 0.5) < 1e-9, "tự động: kéo thanh mức giảm đúng tỉ lệ");
+            // ngược sáng: nửa trên là bầu trời cháy sáng, nửa dưới là vùng tối chứa vật thể
+            {
+                int bk_bw = 320, bk_bh = 240; var bk_bl = new byte[bk_bw * bk_bh * 4];
+                var bk_rnd = new Random(5);
+                for (int y = 0; y < bk_bh; y++) for (int x = 0; x < bk_bw; x++)
+                {
+                    int i = (y * bk_bw + x) * 4; bool sky = y < bk_bh * 0.4;
+                    int nz = bk_rnd.Next(-3, 4);
+                    byte r = (byte)(sky ? 250 : 32 + nz + x / 20), g = (byte)(sky ? 252 : 46 + nz + x / 25), bk_bb = (byte)(sky ? 255 : 30 + nz);
+                    bk_bl[i] = r; bk_bl[i + 1] = g; bk_bl[i + 2] = bk_bb; bk_bl[i + 3] = 255;
+                }
+                var bk_back = new PixelImage(bk_bw, bk_bh, bk_bl);
+                var bk_bPlan = AutoPro.Plan(bk_back);
+                Check(bk_bPlan.FillLight > 0.3, "ngược sáng: được nhận ra và bật bù sáng cục bộ", $"fill={bk_bPlan.FillLight:F2}");
+                double bk_Lum(PixelImage im, int y0, int y1) { double t = 0; int c = 0; for (int y = y0; y < y1; y++) for (int x = 0; x < im.Width; x++) { int i = (y * im.Width + x) * 4; t += 0.299 * im.Rgba[i] + 0.587 * im.Rgba[i + 1] + 0.114 * im.Rgba[i + 2]; c++; } return t / c / 255; }
+                var bk_bOut = Pipeline.Run(bk_back, Looks.Auto, new ProcessOptions { Intensity = 0.0 }, new AdvancedOptions { AutoEnhance = true, AutoStrength = 1 });
+                double bk_darkIn = bk_Lum(bk_back, (int)(bk_bh * 0.5), bk_bh), bk_darkOut = bk_Lum(bk_bOut, (int)(bk_bh * 0.5), bk_bh);
+                double bk_skyIn = bk_Lum(bk_back, 0, (int)(bk_bh * 0.3)), bk_skyOut = bk_Lum(bk_bOut, 0, (int)(bk_bh * 0.3));
+                Check(bk_darkOut > bk_darkIn * 1.6, "ngược sáng: vùng tối được nâng rõ rệt", $"{bk_darkIn:F3} → {bk_darkOut:F3}");
+                Check(bk_skyOut > bk_skyIn - 0.09, "ngược sáng: bầu trời không bị làm tối / xám", $"{bk_skyIn:F3} → {bk_skyOut:F3}");
+                var bk_fl = FillLight.Apply(bk_back, 0.8);
+                Check(bk_Lum(bk_fl, 0, (int)(bk_bh * 0.3)) >= bk_skyIn - 0.01, "bù sáng cục bộ không bao giờ làm tối vùng sáng");
+                Check(FillLight.Apply(bk_back, 0).Rgba.AsSpan().SequenceEqual(bk_back.Rgba), "bù sáng cục bộ mức 0 giữ nguyên ảnh");
+                Check(AutoPro.Plan(Landscape(320, 200)).FillLight == 0, "ảnh bình thường không bị bật bù sáng ngược sáng");
+            }
             Check(AutoPro.Plan(Landscape(320, 200)).Notes.Count > 0, "tự động: có ghi chú các việc đã làm");
         }
 
