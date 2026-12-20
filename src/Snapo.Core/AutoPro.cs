@@ -14,6 +14,9 @@ public sealed record AutoPlan(
     double Sharpen,
     IReadOnlyList<string> Notes)
 {
+    /// <summary>Mức bù sáng cục bộ cho ảnh ngược sáng (0..1).</summary>
+    public double FillLight { get; init; }
+
     public AutoPlan Scaled(double k)
     {
         k = Math.Clamp(k, 0, 1.5);
@@ -26,7 +29,7 @@ public sealed record AutoPlan(
                 Exposure = C(g.Exposure * k), Contrast = C(g.Contrast * k), Highlights = C(g.Highlights * k), Shadows = C(g.Shadows * k),
                 Temperature = C(g.Temperature * k), Tint = C(g.Tint * k), Saturation = C(g.Saturation * k), Vibrance = C(g.Vibrance * k), Clarity = C(g.Clarity * k),
             },
-            Denoise = Math.Min(1, Denoise * k), Dehaze = Math.Min(1, Dehaze * k), LocalTone = Math.Min(1, LocalTone * k),
+            FillLight = Math.Min(1, FillLight * k), Denoise = Math.Min(1, Denoise * k), Dehaze = Math.Min(1, Dehaze * k), LocalTone = Math.Min(1, LocalTone * k),
             SkinSmooth = Math.Min(1, SkinSmooth * k), Blemish = Math.Min(1, Blemish * k), Sharpen = Math.Min(1, Sharpen * k),
         };
     }
@@ -58,7 +61,7 @@ public static class AutoPro
             for (int v = 0; v < 256; v++) { acc += hist[v]; if (acc >= target) return v / 255.0; }
             return 1;
         }
-        double p02 = P(0.02), p05 = P(0.05), p50 = P(0.50), p95 = P(0.95), p98 = P(0.98), p995 = P(0.995);
+        double p02 = P(0.02), p05 = P(0.05), p25 = P(0.25), p50 = P(0.50), p95 = P(0.95), p98 = P(0.98), p995 = P(0.995);
         long clipHi = 0, clipLo = 0;
         for (int v = 250; v < 256; v++) clipHi += hist[v];
         for (int v = 0; v < 6; v++) clipLo += hist[v];
@@ -135,11 +138,27 @@ public static class AutoPro
             else exposure = 0;
         }
 
+        // ---- ngược sáng: phần lớn ảnh tối nhưng vẫn có vùng sáng gắt (bầu trời, cửa sổ) ----
+        // Phơi sáng chung bị chặn vì vùng sáng đã sát trần, nên dùng bù sáng cục bộ chỉ nâng vùng tối.
+        double fill = 0;
+        double dynRange = p95 - p25;
+        if (p25 < 0.28 && dynRange > 0.38 && (p98 > 0.85 || clippedHi > 0.01))
+        {
+            double depth = Math.Clamp((0.30 - p25) / 0.22, 0, 1);       // vùng tối sâu đến đâu
+            double range = Math.Clamp((dynRange - 0.38) / 0.35, 0, 1);  // chênh sáng tối lớn đến đâu
+            fill = Math.Clamp(0.25 + 0.75 * depth * (0.4 + 0.6 * range), 0, 0.95);
+            if (scene == SceneKind.LowLight) fill *= 0.5;
+            if (fill > 0.12) notes.Add("Bù sáng ngược sáng (nâng vùng tối, giữ bầu trời)");
+            else fill = 0;
+        }
+
         // ---- vùng sáng / tối ----
         double lo = p05 * Math.Pow(2, exposure * 1.5), hi = Math.Min(1, p95 * Math.Pow(2, exposure * 1.5));
         double shadows = lo < 0.09 ? Math.Clamp((0.10 - lo) * 5, 0, 0.55) : 0;
         if (scene == SceneKind.LowLight) shadows *= 0.5;
+        shadows *= 1 - 0.55 * fill;   // bù sáng cục bộ đã làm phần việc này, nâng phẳng thêm sẽ làm ảnh xám
         double highlights = (clippedHi > 0.015 || hi > 0.95) ? -Math.Clamp(Math.Max(clippedHi * 8, (hi - 0.93) * 6), 0, 0.55) : 0;
+        highlights *= 1 - 0.5 * fill;  // vùng đã cháy thì không cứu được, kéo xuống chỉ làm trời xám
         if (shadows > 0.05) notes.Add("Kéo sáng vùng tối");
         if (highlights < -0.05) notes.Add("Giữ chi tiết vùng sáng");
 
@@ -168,6 +187,7 @@ public static class AutoPro
         if (dehaze > 0.1) notes.Add("Khử sương mù");
         double tone = advice.LocalTone;
         if (clippedHi > 0.03 && lo < 0.1) tone = Math.Max(tone, 0.4);
+        tone *= 1 - 0.75 * fill;       // HDR chung làm tối vùng sáng nên bầu trời bị xám; bù sáng cục bộ thay thế
 
         // ---- độ nét: giảm khi ảnh nhiễu để không khuếch đại nhiễu ----
         double sharpen = scene switch { SceneKind.Landscape => 0.45, SceneKind.Portrait => 0.28, SceneKind.LowLight => 0.2, _ => 0.38 };
@@ -188,6 +208,8 @@ public static class AutoPro
             Temperature = temp, Tint = tint, Saturation = sat2, Vibrance = vib, Clarity = clarity,
         };
         _ = clippedLo;
-        return new AutoPlan(scene, grade, denoise, dehaze, tone, skin, blemish, sharpen, notes);
+        // vùng tối được nâng sẽ lộ nhiễu: tăng giảm nhiễu tương ứng
+        if (fill > 0) denoise = Math.Max(denoise, 0.15 + 0.3 * fill);
+        return new AutoPlan(scene, grade, denoise, dehaze, tone, skin, blemish, sharpen, notes) { FillLight = fill };
     }
 }

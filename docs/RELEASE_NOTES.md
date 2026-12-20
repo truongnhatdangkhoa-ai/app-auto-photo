@@ -1,3 +1,14 @@
+## Snapo Photo 2.1.0
+
+- **Sửa lỗi cập nhật Windows lặp lại:** bộ cập nhật chép bản mới vào sai thư mục (thư mục tạm của bản đóng gói 1 file) nên SnapoPhoto.exe thật không được thay và app cứ báo có bản mới. Nay chép đúng vào thư mục chứa SnapoPhoto.exe. Bản đang cài cần giải nén thủ công bản này một lần; từ đó cập nhật trong app sẽ hoạt động.
+- **Tự động chỉnh tốt hơn cho ảnh ngược sáng** (người đứng trước bầu trời, dưới tán cây): app nhận ra vùng tối lớn cùng vùng sáng gắt và nâng riêng vùng tối, giữ màu, không làm bầu trời xám. Ảnh thử: độ sáng trung vị từ 0,20 lên 0,41 (bản 2.0 chỉ lên 0,26).
+- Tự tăng giảm nhiễu vừa đủ khi nâng vùng tối; bớt nâng phẳng / HDR chung vì dễ làm ảnh xám.
+- Ghi chú “App đã làm” có thêm dòng “Bù sáng ngược sáng”.
+
+### Giới hạn
+- Lỗi cập nhật được xác định bằng đọc mã và tài liệu .NET, chưa thử trên máy Windows thật.
+- Bù sáng mới thử trên một ảnh thật và ảnh tổng hợp; có thể chỉnh bằng thanh “Mức tự động”.
+
 ## Snapo Photo 2.0.0
 
 Bản hoàn thiện của đợt nâng cấp lớn (1.7 nền móng, 1.8 giao diện mới, 1.9 dự án và hàng loạt).
