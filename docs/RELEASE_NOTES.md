@@ -1,3 +1,8 @@
+## Snapo Photo 1.6.1
+
+- **Sửa lỗi tự cập nhật trên Windows:** script cập nhật giờ chờ app thoát hẳn (theo mã tiến trình) rồi mới chép đè, sau đó so sánh từng byte file SnapoPhoto.exe để chắc chắn đã thay bản mới, thử lại đến khi xong, rồi mới mở lại app. Nhật ký ghi ở `%TEMP%\SnapoPhoto-update\update.log` để dò lỗi nếu còn xảy ra.
+- Nếu bản đang chạy vẫn là bản cũ sau khi cập nhật, hãy tải zip từ trang Releases, giải nén đè lên thư mục app một lần để có script mới.
+
 ## Snapo Photo 1.6.0
 
 - **Xóa người lọt vào ảnh:** mở bảng “Xóa người / vật”, bấm “Tìm người trong ảnh” (AI chạy ngay trên máy, lần đầu tải mô hình khoảng 176 MB), bấm vào người muốn xóa (có thể chọn nhiều người, bấm lại để bỏ chọn) rồi bấm “Xóa phần đã chọn”. Chỗ trống được tự điền theo nền xung quanh bằng thuật toán ghép mảnh (PatchMatch) nên giữ được hoa văn cỏ, cát, nước, lá... thay vì nhòe như trước. Có “Hoàn tác” (Ctrl+Z, nhớ 3 bước); “So sánh ảnh gốc” vẫn cho xem ảnh trước khi xóa.
