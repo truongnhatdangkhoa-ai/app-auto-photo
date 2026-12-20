@@ -5,6 +5,18 @@ using Snapo.Core;
 //   dotnet run --project tests/Snapo.Core.SelfTest                       -> chạy toàn bộ kiểm tra
 //   dotnet run --project tests/Snapo.Core.SelfTest -- process in.rgba W H look intensity out.rgba [dehaze] [sky:none|enhance|replace] [ref.rgba RW RH]
 if (args.Length > 0 && args[0] == "process") return RawTool.Run(args);
+if (args.Length > 0 && args[0] == "bench")
+{
+    // bench in.rgba W H [full]: đo thời gian và RAM đỉnh của chuỗi xử lý (một tiến trình mỗi cỡ ảnh để RAM đo đúng)
+    var bsrc = new PixelImage(int.Parse(args[2]), int.Parse(args[3]), File.ReadAllBytes(args[1]));
+    var badv = new AdvancedOptions { AutoEnhance = true, Denoise = 0.4, Sharpen = 0.4, Dehaze = 0.3, LocalTone = 0.3, SkinSmooth = args.Length > 4 ? 0.4 : 0 };
+    var bw = Stopwatch.StartNew();
+    var bout = Pipeline.Run(bsrc, Looks.Auto, new ProcessOptions { Intensity = 1.0 }, badv);
+    long ms = bw.ElapsedMilliseconds;
+    var proc = Process.GetCurrentProcess();
+    Console.WriteLine($"{bsrc.Width}x{bsrc.Height}: {ms} ms, RAM đỉnh {proc.PeakWorkingSet64 / 1048576} MB, GC gen2={GC.CollectionCount(2)}, tổng cấp phát {GC.GetTotalAllocatedBytes() / 1048576} MB");
+    return bout.Width == bsrc.Width ? 0 : 1;
+}
 if (args.Length > 0 && args[0] == "inpaint")
 {
     // inpaint in.rgba W H out.rgba x0 y0 x1 y1 [ellipse]: xóa một hình chữ nhật / elip bằng PatchInpaint
