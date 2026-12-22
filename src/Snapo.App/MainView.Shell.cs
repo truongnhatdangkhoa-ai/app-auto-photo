@@ -59,7 +59,7 @@ public partial class MainView
         for (int i = 0; i < _tabButtons.Length; i++)
         {
             int idx = i;
-            _tabButtons[i].Click += (_, _) => ShowTab(idx);
+            _tabButtons[i].Click += (_, _) => { ShowTab(idx); RevealSheet(); };
         }
 
         // --- Trước / Sau ---
@@ -151,6 +151,7 @@ public partial class MainView
         ShowPage(AppPage.Edit);
         ShowTab(tab);
         if (panel != null) panel.IsExpanded = true;
+        RevealSheet();
     }
 
     // =============== Tab bên phải ===============
@@ -181,6 +182,7 @@ public partial class MainView
             }
         }
         p.IsExpanded = true;
+        RevealSheet();
     }
 
     // =============== Trước / Sau ===============
@@ -610,6 +612,7 @@ public partial class MainView
     {
         DocCloseButton.IsEnabled = _docs.Count > 0;
         FilmBar.IsVisible = _wide ? _docs.Count > 0 : _docs.Count > 1;
+        PlaceSheet(animate: false);
     }
 
     // ----- dùng cho kiểm tra tự động -----

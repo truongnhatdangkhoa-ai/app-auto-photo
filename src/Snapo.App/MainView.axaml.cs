@@ -202,6 +202,7 @@ public partial class MainView : UserControl
         PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) { ApplyLayout(Bounds.Width >= 880); if (_wide) BrandBox.IsVisible = Bounds.Width >= 1260; } };
 
         SetupShell();
+        SetupSheet();
         SetupHistory();
         SetupProject();
         _ready = true;
@@ -814,7 +815,11 @@ public partial class MainView : UserControl
                 Tool.Brush => "Tô lên vật nhỏ cần xóa (dây điện, vết bẩn, người đi ngang). Chỉnh cỡ cọ ở mục “Xóa vật nhỏ”.",
                 _ => "Lăn chuột để phóng to, kéo để di chuyển ảnh.",
             };
-            if (t == Tool.Brush) OpenPanel(PanelErase);
+            if (t == Tool.Brush)
+            {
+                OpenPanel(PanelErase);
+                if (!_wide && _sheetStop == SheetStop.Full) SetSheet(SheetStop.Half);   // chừa chỗ để tô lên ảnh
+            }
         }
         finally { _inTool = false; }
     }
@@ -1402,7 +1407,6 @@ public partial class MainView : UserControl
             Place(CanvasArea, 0, 1, 1, 1);
             Place(SidePanel, 0, 2, 1, 1);
             ToolBox.Orientation = Avalonia.Layout.Orientation.Vertical;
-            SidePanel.Height = double.NaN;
             SidePanel.BorderThickness = new Thickness(1, 0, 0, 0);
             HistPanel.IsVisible = true;
             BrandBox.IsVisible = true;
@@ -1420,7 +1424,6 @@ public partial class MainView : UserControl
             Place(CanvasArea, 1, 0, 1, 1);
             Place(SidePanel, 2, 0, 1, 1);
             ToolBox.Orientation = Avalonia.Layout.Orientation.Horizontal;
-            SidePanel.Height = 310;
             SidePanel.BorderThickness = new Thickness(0, 1, 0, 0);
             HistPanel.IsVisible = false;
             BrandBox.IsVisible = false;
@@ -1429,6 +1432,7 @@ public partial class MainView : UserControl
             ToolHintText.IsVisible = false;
         }
         ApplyShellLayout(wide);
+        ApplySheetLayout(wide);
         ClampPan();
         ApplyZoomTransform();
     }
