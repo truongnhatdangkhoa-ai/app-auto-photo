@@ -1,0 +1,28 @@
+  Determining projects to restore...
+  Restored D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Snapo.Core.SelfTest.csproj (in 143 ms).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\Snapo.Services.csproj (in 142 ms).
+  Restored D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Services.SelfTest\Snapo.Services.SelfTest.csproj (in 142 ms).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.Core\Snapo.Core.csproj (in 1 ms).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.Imaging\Snapo.Imaging.csproj (in 14.29 sec).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.App\Snapo.App.csproj (in 16.47 sec).
+  Restored D:\a\app-auto-photo\app-auto-photo\tests\Snapo.App.SmokeTest\Snapo.App.SmokeTest.csproj (in 16.65 sec).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.Desktop\Snapo.Desktop.csproj (in 16.48 sec).
+  Snapo.Core -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.Core\bin\Release\net8.0\Snapo.Core.dll
+  Snapo.Services -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\bin\Release\net8.0\Snapo.Services.dll
+  Snapo.Services.SelfTest -> D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Services.SelfTest\bin\Release\net8.0\Snapo.Services.SelfTest.dll
+D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Program.cs(675,54): warning CS8602: Dereference of a possibly null reference. [D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Snapo.Core.SelfTest.csproj]
+D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Program.cs(676,155): warning CS8602: Dereference of a possibly null reference. [D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Snapo.Core.SelfTest.csproj]
+  Snapo.Core.SelfTest -> D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\bin\Release\net8.0\Snapo.Core.SelfTest.dll
+  Snapo.Imaging -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.Imaging\bin\Release\net8.0\Snapo.Imaging.dll
+  Snapo.App -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.App\bin\Release\net8.0\Snapo.App.dll
+  Snapo.App.SmokeTest -> D:\a\app-auto-photo\app-auto-photo\tests\Snapo.App.SmokeTest\bin\Release\net8.0\Snapo.App.SmokeTest.dll
+  Snapo.Desktop -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.Desktop\bin\Release\net8.0\SnapoPhoto.dll
+
+Build succeeded.
+
+D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Program.cs(675,54): warning CS8602: Dereference of a possibly null reference. [D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Snapo.Core.SelfTest.csproj]
+D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Program.cs(676,155): warning CS8602: Dereference of a possibly null reference. [D:\a\app-auto-photo\app-auto-photo\tests\Snapo.Core.SelfTest\Snapo.Core.SelfTest.csproj]
+    2 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:41.40

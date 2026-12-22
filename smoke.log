@@ -1,0 +1,68 @@
+Đọc / ghi ảnh (SkiaSharp)
+  OK   Jpeg: ghi rồi đọc lại đúng kích thước
+  OK   Jpeg: màu sau khi đọc lại khớp (lệch 1.27)
+  OK   Png: ghi rồi đọc lại đúng kích thước
+  OK   Png: màu sau khi đọc lại khớp (lệch 0.00)
+  OK   vẽ chữ đóng dấu có dấu tiếng Việt (1116x200, 26228 điểm đặc)
+  OK   chuỗi xử lý với chữ đóng dấu + khung + cắt
+  OK   nhận đúng đuôi file ảnh
+  OK   luồng hàng loạt (đọc → xử lý → ghi) chạy với cả 10 phong cách
+Giao diện (không màn hình)
+  OK   chụp màn hình 01-desktop-trong
+  OK   chụp màn hình 02-desktop-dien-anh
+  OK   chụp màn hình 03-desktop-nang-cao
+  OK   chụp màn hình 07-desktop-mau-sac
+  OK   chụp màn hình 05-desktop-cong-cu
+  OK   chụp màn hình 09-desktop-doi-nen
+  OK   mở bảng Xóa người / vật thì tự chuyển sang tab AI Studio
+  OK   chụp màn hình 08-desktop-phong-to
+  OK   chụp màn hình 06-desktop-xoa-vat-nho
+  OK   chụp màn hình 10-desktop-chon-nguoi
+  OK   xóa người: đã xóa và lưu được bước hoàn tác
+  OK   chụp màn hình 11-desktop-da-xoa-nguoi
+  OK   chỉnh thông số thì ghi thêm một bước lịch sử
+  OK   phơi sáng đang là 30
+  OK   Hoàn tác đưa phơi sáng về giá trị trước
+  OK   Làm lại đưa phơi sáng về 30
+  OK   dự án: tạo được file nhỏ gọn (60736 byte)
+  OK   đặt lại tất cả đưa phơi sáng về 0
+  OK   mở lại dự án khôi phục thông số và nét cọ
+  OK   tự lưu bản nháp theo ảnh gốc
+  OK   khôi phục bản nháp đưa thông số về như cũ
+  OK   ảnh đang mở là ảnh đã xóa người
+  OK   mở lại ảnh gốc: chưa có xóa người, chưa thay nền
+  OK   mở lại dự án: kết quả xóa người giống hệt từng điểm ảnh
+  OK   mở lại dự án: thay nền và ảnh nền đã chọn còn nguyên
+  OK   chụp màn hình 32-desktop-mo-lai-du-an
+  OK   lưu lại dự án vừa mở vẫn giữ đủ hai kết quả
+  OK   mở lại dự án rồi vẫn hoàn tác được phần xóa người
+  OK   khôi phục bản nháp giữ kết quả xóa người và thay nền
+  OK   dự án của bản cũ vẫn mở được như trước
+  OK   ảnh gốc khác kích thước: cảnh báo, không dán nhầm
+  OK   chụp màn hình 12-desktop-truoc-sau
+  OK   cài đặt xuất ảnh mặc định: JPEG 93
+  OK   chụp màn hình 13-desktop-xuat-anh
+  OK   chụp màn hình 14-desktop-hieu-ung
+  OK   đang có 1 ảnh mở
+  OK   mở thêm ảnh thứ hai thì có 2 ảnh trong dải ảnh
+  OK   quay lại ảnh thứ nhất: đúng ảnh đó, phần thay nền còn nguyên
+  OK   chụp màn hình 15-desktop-nhieu-anh
+  OK   đóng một ảnh thì còn 1
+  OK   chuyển sang trang Home
+  OK   chụp màn hình 16-desktop-trang-home
+  OK   chuyển sang trang Ai
+  OK   chụp màn hình 17-desktop-trang-ai
+  OK   chuyển sang trang Batch
+  OK   chụp màn hình 18-desktop-trang-batch
+  OK   chuyển sang trang Library
+  OK   chụp màn hình 19-desktop-trang-library
+  OK   chuyển sang trang Settings
+  OK   chụp màn hình 20-desktop-trang-settings
+  OK   chụp màn hình 04-dien-thoai
+  OK   chụp màn hình 30-dien-thoai-trang-chu
+  OK   chụp màn hình 31-dien-thoai-xuat-anh
+  OK   mô hình tách nền thật: giữa là chủ thể, góc là nền
+  OK   mô hình tách nền thật: ghép nền trắng
+  OK   mô hình nhận diện người thật: chạy được, mặt nạ đúng cỡ ảnh
+
+Tất cả đạt

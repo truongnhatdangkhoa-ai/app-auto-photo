@@ -1,0 +1,120 @@
+{
+  "version": 3,
+  "targets": {
+    "net8.0": {
+      "Snapo.Core/2.3.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v8.0",
+        "compile": {
+          "bin/placeholder/Snapo.Core.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/Snapo.Core.dll": {}
+        }
+      },
+      "Snapo.Services/2.3.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v8.0",
+        "dependencies": {
+          "Snapo.Core": "2.3.0"
+        },
+        "compile": {
+          "bin/placeholder/Snapo.Services.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/Snapo.Services.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Snapo.Core/2.3.0": {
+      "type": "project",
+      "path": "../../src/Snapo.Core/Snapo.Core.csproj",
+      "msbuildProject": "../../src/Snapo.Core/Snapo.Core.csproj"
+    },
+    "Snapo.Services/2.3.0": {
+      "type": "project",
+      "path": "../../src/Snapo.Services/Snapo.Services.csproj",
+      "msbuildProject": "../../src/Snapo.Services/Snapo.Services.csproj"
+    }
+  },
+  "projectFileDependencyGroups": {
+    "net8.0": [
+      "Snapo.Services >= 2.3.0"
+    ]
+  },
+  "packageFolders": {
+    "C:\\Users\\runneradmin\\.nuget\\packages\\": {},
+    "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
+  },
+  "project": {
+    "version": "2.3.0",
+    "restore": {
+      "projectUniqueName": "D:\\a\\app-auto-photo\\app-auto-photo\\tests\\Snapo.Services.SelfTest\\Snapo.Services.SelfTest.csproj",
+      "projectName": "Snapo.Services.SelfTest",
+      "projectPath": "D:\\a\\app-auto-photo\\app-auto-photo\\tests\\Snapo.Services.SelfTest\\Snapo.Services.SelfTest.csproj",
+      "packagesPath": "C:\\Users\\runneradmin\\.nuget\\packages\\",
+      "outputPath": "D:\\a\\app-auto-photo\\app-auto-photo\\tests\\Snapo.Services.SelfTest\\obj\\",
+      "projectStyle": "PackageReference",
+      "fallbackFolders": [
+        "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
+      ],
+      "configFilePaths": [
+        "C:\\Users\\runneradmin\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
+        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
+      ],
+      "originalTargetFrameworks": [
+        "net8.0"
+      ],
+      "sources": {
+        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
+        "C:\\Program Files\\dotnet\\library-packs": {},
+        "https://api.nuget.org/v3/index.json": {}
+      },
+      "frameworks": {
+        "net8.0": {
+          "targetAlias": "net8.0",
+          "projectReferences": {
+            "D:\\a\\app-auto-photo\\app-auto-photo\\src\\Snapo.Services\\Snapo.Services.csproj": {
+              "projectPath": "D:\\a\\app-auto-photo\\app-auto-photo\\src\\Snapo.Services\\Snapo.Services.csproj"
+            }
+          }
+        }
+      },
+      "warningProperties": {
+        "warnAsError": [
+          "NU1605"
+        ]
+      },
+      "restoreAuditProperties": {
+        "enableAudit": "true",
+        "auditLevel": "low",
+        "auditMode": "direct"
+      }
+    },
+    "frameworks": {
+      "net8.0": {
+        "targetAlias": "net8.0",
+        "imports": [
+          "net461",
+          "net462",
+          "net47",
+          "net471",
+          "net472",
+          "net48",
+          "net481"
+        ],
+        "assetTargetFallback": true,
+        "warn": true,
+        "frameworkReferences": {
+          "Microsoft.NETCore.App": {
+            "privateAssets": "all"
+          }
+        },
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.428/PortableRuntimeIdentifierGraph.json"
+      }
+    }
+  }
+}

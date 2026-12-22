@@ -1,0 +1,39 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {
+      "Snapo.Core.SelfTest/2.3.0": {
+        "dependencies": {
+          "Snapo.Core": "2.3.0"
+        },
+        "runtime": {
+          "Snapo.Core.SelfTest.dll": {}
+        }
+      },
+      "Snapo.Core/2.3.0": {
+        "runtime": {
+          "Snapo.Core.dll": {
+            "assemblyVersion": "2.3.0",
+            "fileVersion": "2.3.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Snapo.Core.SelfTest/2.3.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Snapo.Core/2.3.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

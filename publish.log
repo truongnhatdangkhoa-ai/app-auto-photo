@@ -1,0 +1,12 @@
+  Determining projects to restore...
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.Imaging\Snapo.Imaging.csproj (in 7.3 sec).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.App\Snapo.App.csproj (in 7.31 sec).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.Core\Snapo.Core.csproj (in 7.31 sec).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\Snapo.Services.csproj (in 7.3 sec).
+  Restored D:\a\app-auto-photo\app-auto-photo\src\Snapo.Desktop\Snapo.Desktop.csproj (in 39 ms).
+  Snapo.Core -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.Core\bin\Release\net8.0\Snapo.Core.dll
+  Snapo.Services -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\bin\Release\net8.0\Snapo.Services.dll
+  Snapo.Imaging -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.Imaging\bin\Release\net8.0\Snapo.Imaging.dll
+  Snapo.App -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.App\bin\Release\net8.0\Snapo.App.dll
+  Snapo.Desktop -> D:\a\app-auto-photo\app-auto-photo\src\Snapo.Desktop\bin\Release\net8.0\win-x64\SnapoPhoto.dll
+  Snapo.Desktop -> D:\a\app-auto-photo\app-auto-photo\publish\

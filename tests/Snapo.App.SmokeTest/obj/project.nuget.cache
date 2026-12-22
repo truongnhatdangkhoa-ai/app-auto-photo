@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "dgSpecHash": "q06d+1Dvq8A=",
+  "success": true,
+  "projectFilePath": "D:\\a\\app-auto-photo\\app-auto-photo\\tests\\Snapo.App.SmokeTest\\Snapo.App.SmokeTest.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\runneradmin\\.nuget\\packages\\avalonia\\11.2.3\\avalonia.11.2.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\avalonia.buildservices\\0.0.29\\avalonia.buildservices.0.0.29.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\avalonia.fonts.inter\\11.2.3\\avalonia.fonts.inter.11.2.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\avalonia.headless\\11.2.3\\avalonia.headless.11.2.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\avalonia.remote.protocol\\11.2.3\\avalonia.remote.protocol.11.2.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\avalonia.skia\\11.2.3\\avalonia.skia.11.2.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\avalonia.themes.fluent\\11.2.3\\avalonia.themes.fluent.11.2.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\harfbuzzsharp\\7.3.0.3\\harfbuzzsharp.7.3.0.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\harfbuzzsharp.nativeassets.linux\\7.3.0.3\\harfbuzzsharp.nativeassets.linux.7.3.0.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\harfbuzzsharp.nativeassets.macos\\7.3.0.3\\harfbuzzsharp.nativeassets.macos.7.3.0.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\harfbuzzsharp.nativeassets.webassembly\\7.3.0.3\\harfbuzzsharp.nativeassets.webassembly.7.3.0.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\harfbuzzsharp.nativeassets.win32\\7.3.0.3\\harfbuzzsharp.nativeassets.win32.7.3.0.3.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\microcom.runtime\\0.11.0\\microcom.runtime.0.11.0.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\microsoft.ml.onnxruntime\\1.20.1\\microsoft.ml.onnxruntime.1.20.1.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\microsoft.ml.onnxruntime.managed\\1.20.1\\microsoft.ml.onnxruntime.managed.1.20.1.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\skiasharp\\2.88.9\\skiasharp.2.88.9.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\skiasharp.nativeassets.linux\\2.88.9\\skiasharp.nativeassets.linux.2.88.9.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\skiasharp.nativeassets.macos\\2.88.9\\skiasharp.nativeassets.macos.2.88.9.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\skiasharp.nativeassets.webassembly\\2.88.9\\skiasharp.nativeassets.webassembly.2.88.9.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\skiasharp.nativeassets.win32\\2.88.9\\skiasharp.nativeassets.win32.2.88.9.nupkg.sha512",
+    "C:\\Users\\runneradmin\\.nuget\\packages\\system.memory\\4.5.5\\system.memory.4.5.5.nupkg.sha512"
+  ],
+  "logs": []
+}

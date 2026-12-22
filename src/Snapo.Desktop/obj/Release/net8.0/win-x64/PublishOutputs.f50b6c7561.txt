@@ -1,0 +1,8 @@
+D:\a\app-auto-photo\app-auto-photo\publish\SnapoPhoto.pdb
+D:\a\app-auto-photo\app-auto-photo\publish\onnxruntime.lib
+D:\a\app-auto-photo\app-auto-photo\publish\onnxruntime_providers_shared.lib
+D:\a\app-auto-photo\app-auto-photo\publish\Snapo.App.pdb
+D:\a\app-auto-photo\app-auto-photo\publish\Snapo.Core.pdb
+D:\a\app-auto-photo\app-auto-photo\publish\Snapo.Imaging.pdb
+D:\a\app-auto-photo\app-auto-photo\publish\Snapo.Services.pdb
+D:\a\app-auto-photo\app-auto-photo\publish\SnapoPhoto.exe
