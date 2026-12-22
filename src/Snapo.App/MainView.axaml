@@ -175,6 +175,10 @@
 
       <Border x:Name="SidePanel" Grid.Column="2" Background="#1C1F23" BorderBrush="#2E3238" BorderThickness="1,0,0,0">
         <Grid RowDefinitions="Auto,*">
+          <!-- Thanh nắm để kéo bảng lên / xuống, chỉ hiện trên màn hình hẹp -->
+          <Border x:Name="SheetHandle" Grid.Row="0" Height="26" Background="Transparent" IsVisible="False" Cursor="SizeNorthSouth" AutomationProperties.Name="Kéo để mở rộng hoặc thu gọn bảng">
+            <Border Width="44" Height="5" CornerRadius="2.5" Background="#6B727B" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+          </Border>
           <Border x:Name="HistPanel" Grid.Row="0" Padding="10,8,10,6" BorderBrush="#2E3238" BorderThickness="0,0,0,1">
             <StackPanel Spacing="4">
               <TextBlock Text="Biểu đồ sáng" FontSize="12" FontWeight="SemiBold" Opacity="0.85" />
@@ -182,7 +186,7 @@
             </StackPanel>
           </Border>
           <Grid Grid.Row="1" RowDefinitions="Auto,*">
-          <Border Grid.Row="0" Padding="8,8,8,6" BorderBrush="#2E3238" BorderThickness="0,0,0,1">
+          <Border x:Name="TabHeader" Grid.Row="0" Padding="8,8,8,6" Background="Transparent" BorderBrush="#2E3238" BorderThickness="0,0,0,1">
             <UniformGrid x:Name="TabStrip" Columns="4">
               <ToggleButton x:Name="TabBtnAdjust" Content="Điều chỉnh" IsChecked="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="seg" />
               <ToggleButton x:Name="TabBtnAi" Content="AI Studio" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="seg" />

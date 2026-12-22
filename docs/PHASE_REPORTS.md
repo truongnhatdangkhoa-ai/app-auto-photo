@@ -18,7 +18,7 @@ Quy ước: “Đã chạy” nghĩa là lệnh đã chạy thật và đạt; �
 - Sửa: `MainView.axaml` (bố cục mới, 6 trang, 4 tab), `App.axaml` (giao diện tối, màu nhấn xanh ngọc), `MainView.axaml.cs`.
 - Giữ nguyên: mọi tính năng cũ (phong cách, nâng cao, cọ xóa vật, xóa người, thay nền, hàng loạt, cập nhật).
 - Xong: điều hướng 6 trang, tab bên phải, Trước | Sau, Hoàn tác/Làm lại/Lịch sử/Đặt lại, nhiều ảnh, tab Xuất ảnh, trang AI Studio/Hàng loạt/Thư viện/Cài đặt, thanh điều hướng dưới trên màn hình hẹp.
-- Chưa làm: thanh kéo “bottom sheet” riêng cho bảng bên phải trên điện thoại (hiện là khối cố định cao 310 px cuộn được).
+- Chưa làm: thanh kéo “bottom sheet” riêng cho bảng bên phải trên điện thoại (hiện là khối cố định cao 310 px cuộn được). Đã làm ở bản 2.2.0.
 
 ## Giai đoạn 5 (bản 1.9.0): dự án, bản nháp, hàng loạt
 - Tạo: `ProjectFile.cs` (`ProjectStore`, `DraftStore`), `MainView.Project.cs`.

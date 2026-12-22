@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Snapo.App;
 using Snapo.Core;
@@ -257,6 +258,71 @@ try
     phoneView.SelectLook("sunset");
     Pump(1500);
     Shot(phone, "04-dien-thoai");
+
+    // --- Bảng kéo lên / xuống trên điện thoại ---
+    // Hiệu ứng trượt chỉ chạy khi có nhịp vẽ, mà chế độ không màn hình không tự vẽ đều đặn.
+    void Settle() { for (int i = 0; i < 20; i++) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Pump(20); } }
+    void Drag(Point from, double dy, bool fling = false)
+    {
+        phone.MouseDown(from, MouseButton.Left);
+        int steps = fling ? 3 : 10;
+        for (int i = 1; i <= steps; i++) { phone.MouseMove(new Point(from.X, from.Y + dy * i / steps), RawInputModifiers.LeftMouseButton); Pump(10); }
+        if (!fling) Pump(200);
+        phone.MouseUp(new Point(from.X, from.Y + dy), MouseButton.Left);
+        Settle();
+    }
+    void Tap(Point p) { phone.MouseDown(p, MouseButton.Left); phone.MouseUp(p, MouseButton.Left); Settle(); }
+
+    double halfSheet = phoneView.SheetHeightForTest, halfCanvas = phoneView.CanvasHeightForTest;
+    Check(phoneView.SheetStopForTest == SheetStop.Half && Math.Abs(halfSheet - 310) < 1, $"điện thoại: bảng mở sẵn ở nấc giữa ({halfSheet:F0} px)");
+
+    Drag(phoneView.SheetHandleCenterForTest, 220);
+    Check(phoneView.SheetStopForTest == SheetStop.Collapsed && phoneView.CanvasHeightForTest > halfCanvas + 200,
+        $"kéo thanh nắm xuống: bảng thu gọn còn {phoneView.SheetHeightForTest:F0} px, vùng ảnh {halfCanvas:F0} → {phoneView.CanvasHeightForTest:F0} px");
+    Shot(phone, "32-dien-thoai-bang-thu-gon");
+
+    Tap(phoneView.TabCenterForTest(2));
+    Check(phoneView.SheetStopForTest == SheetStop.Half && phoneView.CurrentTab == 2, "bấm một tab khi bảng thu gọn: bảng mở lại đúng tab");
+
+    Drag(phoneView.SheetHandleCenterForTest, -260);
+    Check(phoneView.SheetStopForTest == SheetStop.Full && phoneView.SheetHeightForTest > halfSheet + 80 && phoneView.CanvasHeightForTest >= 140,
+        $"kéo thanh nắm lên: bảng cao {phoneView.SheetHeightForTest:F0} px, vẫn thấy ảnh ({phoneView.CanvasHeightForTest:F0} px)");
+    Shot(phone, "33-dien-thoai-bang-cao");
+
+    Drag(phoneView.TabCenterForTest(0), 140);
+    Check(phoneView.SheetStopForTest == SheetStop.Half && phoneView.CurrentTab == 2, "kéo từ hàng tab: bảng về nấc giữa, không đổi tab");
+
+    Drag(phoneView.SheetHandleCenterForTest, -260);
+    phoneView.SetBrushForTest(true);
+    Settle();
+    Check(phoneView.SheetStopForTest == SheetStop.Half, "bật cọ khi bảng đang cao: bảng hạ xuống nấc giữa để có chỗ tô");
+    phoneView.SetBrushForTest(false);
+    phoneView.ShowTab(2);
+    Settle();
+
+    Drag(phoneView.SheetHandleCenterForTest, 25);
+    Check(phoneView.SheetStopForTest == SheetStop.Half && Math.Abs(phoneView.SheetHeightForTest - halfSheet) < 1, "kéo chưa đủ xa rồi dừng: bảng trở về nấc cũ");
+
+    Drag(phoneView.SheetHandleCenterForTest, 100, fling: true);
+    Check(phoneView.SheetStopForTest == SheetStop.Collapsed, "vuốt nhanh xuống: bảng thu gọn");
+    Tap(phoneView.SheetHandleCenterForTest);
+    Check(phoneView.SheetStopForTest == SheetStop.Half, "bấm thanh nắm khi thu gọn: bảng mở lại");
+    Tap(phoneView.SheetHandleCenterForTest);
+    Check(phoneView.SheetStopForTest == SheetStop.Collapsed, "bấm thanh nắm khi đang mở: bảng thu gọn");
+
+    phone.Width = 840; phone.Height = 400;   // cầm ngang
+    Settle();
+    Tap(phoneView.SheetHandleCenterForTest);
+    Check(phoneView.CanvasHeightForTest >= 40, $"cầm ngang: vẫn còn chỗ cho ảnh ({phoneView.CanvasHeightForTest:F0} px, bảng {phoneView.SheetHeightForTest:F0} px)");
+    Shot(phone, "34-dien-thoai-cam-ngang");
+    phone.Width = 1100; phone.Height = 760;  // sang bố cục rộng rồi quay lại
+    Settle();
+    Check(phoneView.SheetHeightForTest > 500, "chuyển sang màn hình rộng: bảng bên phải cao hết cỡ như trước");
+    phone.Width = 400; phone.Height = 840;
+    Settle();
+    Check(Math.Abs(phoneView.SheetHeightForTest - halfSheet) < 1, "quay lại màn hình hẹp: bảng kéo đúng chiều cao");
+    phoneView.ShowTab(0);
+    Pump(300);
     phoneView.ShowPageForTest(AppPage.Home);
     Pump(500);
     Shot(phone, "30-dien-thoai-trang-chu");

@@ -1,3 +1,12 @@
+## Snapo Photo 2.2.0
+
+- **Điện thoại: bảng chỉnh kéo lên xuống được.** Kéo thanh nắm (hoặc hàng tab) xuống để thu gọn bảng và xem ảnh rộng hơn, kéo lên để có nhiều chỗ cho công cụ; ảnh luôn còn thấy phía trên. Bảng dừng ở ba nấc: thu gọn, một nửa, cao. Vuốt nhanh để sang nấc kế tiếp, bấm thanh nắm để thu gọn hoặc mở lại.
+- Bấm một tab hoặc công cụ khi bảng đang thu gọn thì bảng tự mở lại. Bật cọ khi bảng đang cao thì bảng tự hạ xuống để có chỗ tô.
+- Bố cục Windows (màn hình rộng) không đổi.
+
+### Giới hạn
+- Kiểm thử bằng thao tác chuột mô phỏng trên cửa sổ cỡ điện thoại, chưa thử bằng ngón tay trên điện thoại thật.
+
 ## Snapo Photo 2.1.0
 
 - **Sửa lỗi cập nhật Windows lặp lại:** bộ cập nhật chép bản mới vào sai thư mục (thư mục tạm của bản đóng gói 1 file) nên SnapoPhoto.exe thật không được thay và app cứ báo có bản mới. Nay chép đúng vào thư mục chứa SnapoPhoto.exe. Bản đang cài cần giải nén thủ công bản này một lần; từ đó cập nhật trong app sẽ hoạt động.
