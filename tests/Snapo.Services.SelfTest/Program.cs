@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Snapo.Core;
 using Snapo.Services;
 
 int failures = 0;
@@ -122,6 +123,7 @@ Console.WriteLine("Dự án .snapo và bản nháp");
     try
     {
         var srcBytes = new byte[5000]; new Random(3).NextBytes(srcBytes);
+        var thumbBytes = new byte[] { 9, 8, 7, 6, 5 };
         var pd = new ProjectData
         {
             AppVersion = "1.9.0", SourceName = "anh.jpg", SourceUri = "file:///x/anh.jpg", SourceBytes = srcBytes.Length,
@@ -144,10 +146,31 @@ Console.WriteLine("Dự án .snapo và bản nháp");
         var odd = ProjectStore.Deserialize(System.Text.Encoding.UTF8.GetBytes("{\"FormatVersion\":1,\"Strokes\":[{\"Radius\":0.1,\"Points\":[1,2,3]},{\"Radius\":0.1,\"Points\":[]}]}"));
         Check(odd.Strokes.Count == 1 && odd.Strokes[0].Points.Length == 2, "dự án: nét cọ lỗi bị loại, số lẻ được cắt gọn");
 
+        // kết quả xóa người và thay nền
+        string Text(ProjectData d) => System.Text.Encoding.UTF8.GetString(ProjectStore.Serialize(d));
+        Check(Text(pd).Contains("\"FormatVersion\": 1"), "dự án: không có kết quả xóa người / thay nền thì vẫn ghi định dạng 1 để bản cũ mở được");
+        var old = ProjectStore.Deserialize(System.Text.Encoding.UTF8.GetBytes("{\"FormatVersion\":1,\"Values\":{\"look\":\"2\"},\"Strokes\":[]}"));
+        Check(old.Values["look"] == "2" && old.Removal == null && old.Background == null, "dự án: file định dạng 1 của bản cũ vẫn mở được");
+        var before = new PixelImage(40, 30); var after = before.Clone();
+        for (int i = 0; i < 200; i++) after.Rgba[1000 + i] = (byte)(i * 7);
+        var alpha = new byte[16 * 16]; for (int i = 0; i < alpha.Length; i++) alpha[i] = (byte)i;
+        pd.Removal = ImagePatch.Create(before, after);
+        pd.Background = BackgroundData.From(new AlphaMatte(16, 16, alpha), mode: 8, blur: 45, softness: 12.5, imageFile: thumbBytes, imageName: "biển.jpg");
+        Check(Text(pd).Contains("\"FormatVersion\": 2"), "dự án: có kết quả xóa người / thay nền thì ghi định dạng 2, bản cũ sẽ báo cần cập nhật");
+        ProjectStore.Save(path, pd);
+        back = ProjectStore.Load(path);
+        Check(back.Removal!.ApplyTo(before).Rgba.AsSpan().SequenceEqual(after.Rgba), "dự án: kết quả xóa người giữ đúng từng điểm ảnh");
+        var bg = back.Background!;
+        Check(bg.ToMatte().Alpha.AsSpan().SequenceEqual(alpha) && bg.Mode == 8 && bg.Blur == 45 && bg.Softness == 12.5, "dự án: thay nền giữ đúng mặt nạ, kiểu nền và hai thanh chỉnh");
+        Check(bg.ImageFile!.AsSpan().SequenceEqual(thumbBytes) && bg.ImageName == "biển.jpg", "dự án: thay nền giữ nguyên file ảnh nền đã chọn");
+        bg.MatteWidth = 1_000_000_000;
+        bool badMatte = false; try { bg.ToMatte(); } catch (InvalidDataException) { badMatte = true; }
+        Check(badMatte, "dự án: mặt nạ nền hỏng thì báo lỗi rõ ràng");
+
         var drafts = new DraftStore(Path.Combine(pdir, "drafts"));
         Check(!drafts.Exists(pd.SourceSha256), "bản nháp: chưa có thì báo chưa có");
         drafts.Write(pd);
-        Check(drafts.Exists(pd.SourceSha256) && drafts.Read(pd.SourceSha256)!.Values["look"] == "3", "bản nháp: ghi và đọc lại theo ảnh gốc");
+        Check(drafts.Exists(pd.SourceSha256) && drafts.Read(pd.SourceSha256)!.Values["look"] == "3" && drafts.Read(pd.SourceSha256)!.Removal != null, "bản nháp: ghi và đọc lại theo ảnh gốc");
         Check(drafts.Purge(30) == 0 && drafts.Exists(pd.SourceSha256), "bản nháp: bản mới không bị dọn");
         Check(drafts.Purge(30, DateTime.UtcNow.AddDays(60)) == 1 && !drafts.Exists(pd.SourceSha256), "bản nháp: bản quá cũ bị dọn");
         drafts.Write(pd); drafts.Delete(pd.SourceSha256);

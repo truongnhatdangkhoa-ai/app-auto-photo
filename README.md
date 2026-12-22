@@ -11,7 +11,7 @@ Chỉnh ảnh tự động nhiều phong cách cho người **không biết gì 
 - Thanh trượt cường độ, nút so sánh với ảnh gốc, tự cân bằng sáng và màu
 - **Giao diện chuyên nghiệp 6 trang**: Trang chủ, Chỉnh sửa ảnh, AI Studio, Hàng loạt, Thư viện, Cài đặt; màn hình chỉnh sửa có hộp công cụ, ảnh với so sánh Trước | Sau, bảng 4 tab (Điều chỉnh, AI Studio, Hiệu ứng, Xuất ảnh)
 - **Hoàn tác / Làm lại / Lịch sử** cho mọi thông số, đặt lại từng thanh (bấm đúp) hoặc tất cả, mở nhiều ảnh cùng lúc
-- **Dự án `.snapo`** (chỉ lưu cách chỉnh, không đụng ảnh gốc) và bản nháp tự lưu
+- **Dự án `.snapo`** (lưu cách chỉnh, kết quả xóa người và thay nền; không đụng ảnh gốc) và bản nháp tự lưu
 - **Xuất ảnh**: JPEG/PNG, chất lượng, kích thước tối đa, giữ thông tin ảnh gốc (EXIF)
 - **AI chạy trên máy** (tải một lần, dùng offline): tách nền / thay nền, xóa người lọt vào ảnh; trang AI Studio quản lý mô hình
 - **Xử lý hàng loạt** nhiều ảnh hoặc cả thư mục, có tiến độ, nút Dừng, báo cáo; kết quả có đuôi `_snapo`, không bao giờ đè ảnh gốc
