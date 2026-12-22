@@ -31,6 +31,10 @@ void PumpUntil(Task t, int timeoutMs)
     if (t.IsFaulted) throw t.Exception!;
 }
 
+T Result<T>(Task<T> t) { PumpUntil(t, 60000); return t.Result; }
+
+bool SamePixels(PixelImage? a, PixelImage? b) => a != null && b != null && a.Width == b.Width && a.Rgba.AsSpan().SequenceEqual(b.Rgba);
+
 PixelImage Scene(int w, int h)
 {
     var img = new PixelImage(w, h);
@@ -190,23 +194,64 @@ try
     view.SetGradeForTest(exposure: 20, temperature: 0, clarity: 0, saturation: 0);
     view.AddStrokeForTest(0.2, 0.3, 0.4, 0.35, 0.03);
     Pump(800);
-    var projBytes = view.BuildProjectBytesForTest();
-    Check(projBytes.Length > 100 && projBytes.Length < 20000, $"dự án: tạo được file nhỏ gọn ({projBytes.Length} byte)");
+    var projBytes = Result(view.BuildProjectBytesForTest());
+    Check(projBytes.Length > 100 && projBytes.Length < jpegBytes.Length * 5, $"dự án: tạo được file nhỏ gọn ({projBytes.Length} byte)");
     view.ResetAllForTest();
     Pump(600);
     Check(Math.Abs(view.ExposureForTest) < 0.01, "đặt lại tất cả đưa phơi sáng về 0");
-    view.ApplyProjectBytesForTest(projBytes);
+    Result(view.ApplyProjectBytesForTest(projBytes));
     Pump(600);
     Check(Math.Abs(view.ExposureForTest - 20) < 0.01 && view.StrokeCountForTest == 1, "mở lại dự án khôi phục thông số và nét cọ");
-    view.AutoSaveDraftForTest();
+    PumpUntil(view.AutoSaveDraftForTest(), 30000);
     Check(view.DraftExistsForTest, "tự lưu bản nháp theo ảnh gốc");
     view.ResetAllForTest();
     Pump(500);
-    view.RestoreDraftForTest();
+    PumpUntil(view.RestoreDraftForTest(), 30000);
     Pump(600);
     Check(Math.Abs(view.ExposureForTest - 20) < 0.01, "khôi phục bản nháp đưa thông số về như cũ");
     view.SetGradeForTest(0, 0, 0, 0);
     Pump(800);
+
+    // --- Kết quả xóa người và thay nền: lưu, tắt app, mở lại ---
+    {
+        var removed = view.FullForTest!;
+        Check(!SamePixels(removed, scene), "ảnh đang mở là ảnh đã xóa người");
+        var bgFile = ImageCodec.Encode(Scene(300, 200), OutputFormat.Png);
+        view.SetBackgroundImageForTest(bgFile, "nen.png");
+        view.SetBackgroundForTest(new AlphaMatte(64, 64, oval), 8);
+        Pump(1500);
+        var full = Result(view.BuildProjectBytesForTest());
+        PumpUntil(view.AutoSaveDraftForTest(), 30000);
+
+        var again = new MainView();
+        var win2 = new Window { Width = 1100, Height = 760, Content = again };
+        win2.Show();
+        PumpUntil(again.LoadImageAsync(scene, "canh-mau.jpg", jpegBytes), 30000);
+        Check(SamePixels(again.FullForTest, scene) && again.BackgroundModeForTest == -1, "mở lại ảnh gốc: chưa có xóa người, chưa thay nền");
+        string? warn = Result(again.ApplyProjectBytesForTest(full));
+        Pump(1500);
+        Check(warn == null && SamePixels(again.FullForTest, removed), "mở lại dự án: kết quả xóa người giống hệt từng điểm ảnh");
+        Check(again.BackgroundModeForTest == 8 && SamePixels(again.BackgroundImageForTest, Scene(300, 200)), "mở lại dự án: thay nền và ảnh nền đã chọn còn nguyên");
+        again.SetBackgroundTabOpen(true);
+        Shot(win2, "32-desktop-mo-lai-du-an");
+        var resaved = Snapo.Services.ProjectStore.Deserialize(Result(again.BuildProjectBytesForTest()));
+        Check(SamePixels(resaved.Removal!.ApplyTo(scene), removed) && resaved.Background!.Mode == 8, "lưu lại dự án vừa mở vẫn giữ đủ hai kết quả");
+        again.UndoRemovalForTest();
+        Check(SamePixels(again.FullForTest, scene), "mở lại dự án rồi vẫn hoàn tác được phần xóa người");
+
+        PumpUntil(again.RestoreDraftForTest(), 30000);
+        Pump(500);
+        Check(SamePixels(again.FullForTest, removed) && again.BackgroundModeForTest == 8, "khôi phục bản nháp giữ kết quả xóa người và thay nền");
+
+        warn = Result(again.ApplyProjectBytesForTest(System.Text.Encoding.UTF8.GetBytes("{\"FormatVersion\":1,\"Values\":{\"ExposureSlider\":\"20\"},\"Strokes\":[]}")));
+        Pump(500);
+        Check(warn == null && Math.Abs(again.ExposureForTest - 20) < 0.01 && SamePixels(again.FullForTest, scene) && again.BackgroundModeForTest == -1, "dự án của bản cũ vẫn mở được như trước");
+
+        PumpUntil(again.LoadImageAsync(Scene(480, 320), "khac.jpg"), 30000);
+        warn = Result(again.ApplyProjectBytesForTest(full));
+        Check(warn != null && again.FullForTest!.Width == 480, "ảnh gốc khác kích thước: cảnh báo, không dán nhầm");
+        win2.Close();
+    }
 
     // --- Trước / Sau ---
     view.SetSplitForTest(true, 0.45);
@@ -231,6 +276,7 @@ try
     Check(view.DocCountForTest == 2, "mở thêm ảnh thứ hai thì có 2 ảnh trong dải ảnh");
     PumpUntil(view.SwitchDocForTest(0), 30000);
     Pump(800);
+    Check(view.FullForTest!.Width == 640 && view.BackgroundModeForTest == 8, "quay lại ảnh thứ nhất: đúng ảnh đó, phần thay nền còn nguyên");
     Shot(win, "15-desktop-nhieu-anh");
     view.CloseDocForTest();
     Pump(800);

@@ -576,6 +576,25 @@ static class SelfTests
             Check(ms < 15000, "PatchInpaint: thời gian chấp nhận được", $"{ms} ms");
             var corner = new byte[360 * 260]; for (int y = 0; y < 60; y++) for (int x = 0; x < 70; x++) corner[y * 360 + x] = 255;
             Check(PatchInpaint.Remove(withObj, corner).Width == 360, "PatchInpaint: vùng xóa sát góc ảnh không lỗi");
+
+            // Miếng vá: lưu phần ảnh đã xóa vào dự án rồi dán lại lên ảnh gốc
+            var patch = ImagePatch.Create(withObj, patched);
+            Check(patch != null && patch.ApplyTo(withObj).Rgba.AsSpan().SequenceEqual(patched.Rgba), "miếng vá: dán lại lên ảnh gốc ra đúng từng điểm ảnh");
+            Check(patch!.Data.Length < withObj.Rgba.Length / 4, "miếng vá: nhỏ hơn nhiều so với ảnh", $"{patch.Data.Length} / {withObj.Rgba.Length}");
+            Check(ImagePatch.Create(withObj, withObj.Clone()) == null, "miếng vá: ảnh không đổi thì không có miếng vá");
+            var speck = withObj.Clone(); speck.Rgba[0] ^= 255; speck.Rgba[^1] ^= 255; speck.Rgba[^2] ^= 1;
+            Check(ImagePatch.Create(withObj, speck)!.ApplyTo(withObj).Rgba.AsSpan().SequenceEqual(speck.Rgba), "miếng vá: đổi ở hai góc đối diện (kể cả alpha) vẫn đúng");
+            bool wrongSize = false; try { patch.ApplyTo(new PixelImage(100, 80)); } catch (InvalidDataException) { wrongSize = true; }
+            Check(wrongSize, "miếng vá: ảnh gốc khác kích thước thì báo lỗi");
+            foreach (var (what, badPatch) in new[]
+            {
+                ("dữ liệu bị cắt cụt", new ImagePatch { BaseWidth = patch.BaseWidth, BaseHeight = patch.BaseHeight, X = patch.X, Y = patch.Y, Width = patch.Width, Height = patch.Height, Data = patch.Data[..(patch.Data.Length / 2)] }),
+                ("khung nằm ngoài ảnh", new ImagePatch { BaseWidth = patch.BaseWidth, BaseHeight = patch.BaseHeight, X = int.MaxValue, Y = 0, Width = patch.Width, Height = patch.Height, Data = patch.Data }),
+            })
+            {
+                bool threw = false; try { badPatch.ApplyTo(withObj); } catch (InvalidDataException) { threw = true; }
+                Check(threw, "miếng vá hỏng (" + what + "): báo lỗi rõ ràng");
+            }
             Check(ReferenceEquals(PatchInpaint.Remove(withObj, new byte[360 * 260]), withObj), "PatchInpaint: mặt nạ rỗng thì không đổi");
             var tiny = new PixelImage(20, 20); var tm = new byte[400]; for (int i = 100; i < 200; i++) tm[i] = 255;
             Check(PatchInpaint.Remove(tiny, tm).Width == 20, "PatchInpaint: ảnh quá nhỏ vẫn chạy (dùng cách tô đơn giản)");

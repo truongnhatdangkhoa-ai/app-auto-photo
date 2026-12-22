@@ -39,6 +39,8 @@ public partial class MainView : UserControl
     int[][]? _hist;
     AlphaMatte? _matte;
     PixelImage? _bgImage;
+    byte[]? _bgImageFile;
+    string _bgImageName = "";
     bool _detecting;
     string? _stampText;
     PixelImage? _stampImage;
@@ -347,6 +349,7 @@ public partial class MainView : UserControl
     /// <summary>Đưa một ảnh đã giải mã vào màn hình chỉnh sửa (cũng dùng cho kiểm tra tự động).</summary>
     public async Task LoadImageAsync(PixelImage img, string fileName, byte[]? sourceFile = null)
     {
+        if (!_loadingFromSwitch) SaveCurrentDoc();   // cất ảnh đang chỉnh trước khi các biến bên dưới chuyển sang ảnh mới
         _full = img;
         _srcFile = sourceFile;
         _orig0 = img;
@@ -983,15 +986,44 @@ public partial class MainView : UserControl
         try
         {
             await using var stream = await files[0].OpenReadAsync();
-            _bgImage = await Task.Run(() => ImageCodec.Load(stream).Downscale(4000));
-            BgImageName.Text = "Ảnh nền: " + files[0].Name;
-            BgImageName.Opacity = 1;
+            byte[]? file = null;
+            var image = await Task.Run(() => LoadBackgroundImage(stream, out file));
+            SetBackgroundImage(image, file, files[0].Name);
             ScheduleRender();
         }
         catch (Exception ex)
         {
             BgStatus.Text = "Không đọc được ảnh nền: " + ex.Message;
         }
+    }
+
+    static PixelImage LoadBackgroundImage(Stream stream, out byte[] file) => ImageCodec.Load(stream, out file).Downscale(4000);
+
+    void SetBackgroundImage(PixelImage image, byte[]? file, string name)
+    {
+        _bgImage = image; _bgImageFile = file; _bgImageName = name;
+        BgImageName.Text = "Ảnh nền: " + name;
+        BgImageName.Opacity = 1;
+    }
+
+    /// <summary>Mọi thứ cần để dựng lại phần thay nền của một ảnh.</summary>
+    sealed record BackgroundState(AlphaMatte Matte, int Mode, double Blur, double Softness, PixelImage? Image, byte[]? ImageFile, string ImageName);
+
+    BackgroundState? CaptureBackground() => _matte == null ? null
+        : new(_matte, BgModeCombo.SelectedIndex, BgBlurSlider.Value, BgSoftSlider.Value, _bgImage, _bgImageFile, _bgImageName);
+
+    void RestoreBackground(BackgroundState? b)
+    {
+        ResetBackground();
+        if (b == null) return;
+        _matte = b.Matte;
+        BgBlurSlider.Value = b.Blur;
+        BgSoftSlider.Value = b.Softness;
+        if (b.Image != null) SetBackgroundImage(b.Image, b.ImageFile, b.ImageName);
+        BgModeCombo.IsEnabled = true;
+        BgModeCombo.SelectedIndex = Math.Clamp(b.Mode, 0, BgModeCombo.ItemCount - 1);
+        BgStatus.Text = "Đã khôi phục phần tách nền. Có thể chọn nền khác ở bên dưới.";
+        ScheduleRender();
     }
 
     /// <summary>Đặt mặt nạ và kiểu nền có sẵn (dùng cho kiểm tra tự động, không cần tải mô hình).</summary>
@@ -1123,10 +1155,8 @@ public partial class MainView : UserControl
                 return PatchInpaint.Remove(full, mask);
             });
             if (!ReferenceEquals(full, _full)) return;
-            _undoFull.Add(full);
-            if (_undoFull.Count > 3) _undoFull.RemoveAt(0);
+            PushRemovalUndo(full);
             ApplyNewFull(result);
-            PersonUndoButton.IsEnabled = true;
             _lastWasRemoval = true;
             UpdateHistoryUi();
             PersonStatus.Text = "Đã xóa. Nếu chưa ưng ý bấm “Hoàn tác”, hoặc tô thêm bằng cọ để sửa chỗ còn sót.";
@@ -1141,6 +1171,13 @@ public partial class MainView : UserControl
             BusyBar.IsVisible = false;
             PersonFindButton.IsEnabled = _full != null;
         }
+    }
+
+    void PushRemovalUndo(PixelImage previous)
+    {
+        _undoFull.Add(previous);
+        if (_undoFull.Count > 3) _undoFull.RemoveAt(0);
+        PersonUndoButton.IsEnabled = true;
     }
 
     void UndoRemoval()
@@ -1187,6 +1224,16 @@ public partial class MainView : UserControl
 
     /// <summary>Xóa phần đã chọn rồi chờ xong (dùng cho kiểm tra tự động).</summary>
     public Task RemoveSelectedForTest() => RemoveSelectedAsync();
+
+    public PixelImage? FullForTest => _full;
+    public void UndoRemovalForTest() => UndoRemoval();
+    public int BackgroundModeForTest => _matte == null ? -1 : BgModeCombo.SelectedIndex;
+    public PixelImage? BackgroundImageForTest => _bgImage;
+    public void SetBackgroundImageForTest(byte[] file, string name)
+    {
+        var image = LoadBackgroundImage(new MemoryStream(file), out var bytes);
+        SetBackgroundImage(image, bytes, name);
+    }
 
     public int UndoDepthForTest => _undoFull.Count;
 

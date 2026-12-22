@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Snapo.Core;
 
 namespace Snapo.Services;
 
@@ -11,8 +12,41 @@ public sealed class StrokeData
     public double[] Points { get; set; } = Array.Empty<double>();
 }
 
+/// <summary>Kết quả tách nền và kiểu nền đang áp dụng.</summary>
+public sealed class BackgroundData
+{
+    const int MaxMatteSide = 8192;
+
+    public int MatteWidth { get; set; }
+    public int MatteHeight { get; set; }
+    /// <summary>Mặt nạ chủ thể, đã nén.</summary>
+    public byte[] Matte { get; set; } = Array.Empty<byte>();
+    /// <summary>Thứ tự trong danh sách kiểu nền của giao diện.</summary>
+    public int Mode { get; set; }
+    public double Blur { get; set; }
+    public double Softness { get; set; }
+    /// <summary>File ảnh nền người dùng đã chọn, giữ nguyên từng byte (null nếu kiểu nền không dùng ảnh).</summary>
+    public byte[]? ImageFile { get; set; }
+    public string ImageName { get; set; } = "";
+
+    public static BackgroundData From(AlphaMatte matte, int mode, double blur, double softness, byte[]? imageFile, string imageName) => new()
+    {
+        MatteWidth = matte.Width, MatteHeight = matte.Height, Matte = Packed.Compress(matte.Alpha),
+        Mode = mode, Blur = blur, Softness = softness, ImageFile = imageFile, ImageName = imageName,
+    };
+
+    /// <exception cref="InvalidDataException">Mặt nạ bị hỏng.</exception>
+    public AlphaMatte ToMatte()
+    {
+        if (MatteWidth is <= 0 or > MaxMatteSide || MatteHeight is <= 0 or > MaxMatteSide)
+            throw new InvalidDataException("Mặt nạ tách nền trong dự án bị hỏng.");
+        return new AlphaMatte(MatteWidth, MatteHeight, Packed.Decompress(Matte, MatteWidth * MatteHeight));
+    }
+}
+
 /// <summary>
-/// Dự án .snapo: chỉ lưu CÁCH chỉnh (thông số, nét cọ) và dấu vết ảnh gốc, không chứa ảnh và không bao giờ ghi vào ảnh gốc.
+/// Dự án .snapo: lưu CÁCH chỉnh (thông số, nét cọ), dấu vết ảnh gốc, và kết quả xóa người / thay nền nếu có.
+/// Không chứa ảnh gốc và không bao giờ ghi vào ảnh gốc.
 /// </summary>
 public sealed class ProjectData
 {
@@ -27,6 +61,10 @@ public sealed class ProjectData
     public string SourceSha256 { get; set; } = "";
     public Dictionary<string, string> Values { get; set; } = new();
     public List<StrokeData> Strokes { get; set; } = new();
+    /// <summary>Phần ảnh đã đổi do xóa người / vật (định dạng 2).</summary>
+    public ImagePatch? Removal { get; set; }
+    /// <summary>Thay nền / làm mờ phông đang áp dụng (định dạng 2).</summary>
+    public BackgroundData? Background { get; set; }
 }
 
 public sealed class ProjectFormatException : Exception
@@ -36,7 +74,7 @@ public sealed class ProjectFormatException : Exception
 
 public static class ProjectStore
 {
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
     public const string Extension = ".snapo";
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -44,7 +82,8 @@ public static class ProjectStore
 
     public static byte[] Serialize(ProjectData p)
     {
-        p.FormatVersion = CurrentFormat;
+        // chỉ nâng số định dạng khi thật sự cần, để dự án đơn giản vẫn mở được bằng app bản cũ
+        p.FormatVersion = p.Removal != null || p.Background != null ? 2 : 1;
         return JsonSerializer.SerializeToUtf8Bytes(p, Json);
     }
 

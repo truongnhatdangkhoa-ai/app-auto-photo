@@ -1,3 +1,15 @@
+## Snapo Photo 2.3.0
+
+- **Dự án .snapo và bản nháp tự lưu nhớ cả “Xóa người / vật” và “Thay nền”:** mở lại là thấy đúng kết quả cũ, không phải chạy lại AI. Phần xóa người giống hệt từng điểm ảnh và vẫn hoàn tác về ảnh gốc được; phần thay nền giữ cả ảnh nền bạn đã chọn. Ảnh gốc vẫn không bị đụng tới.
+- **Sửa lỗi “Lưu dự án” luôn báo lỗi:** các bản trước đọc giao diện từ sai luồng nên lưu dự án bị từ chối (“Call from invalid thread”).
+- **Sửa lỗi mở nhiều ảnh:** mở ảnh thứ hai rồi quay lại ảnh thứ nhất thì app hiện nhầm ảnh thứ hai. Nay mỗi ảnh giữ đúng ảnh của mình, kèm phần thay nền.
+
+### Giới hạn
+- Dự án của các bản trước vẫn mở được. Dự án có xóa người hoặc thay nền thì bản cũ hơn 2.3.0 không mở được và sẽ nhắc cập nhật.
+- File dự án lớn hơn khi có xóa người (theo diện tích đã xóa) hoặc có ảnh nền riêng (thêm đúng dung lượng ảnh đó).
+- Mở lại dự án chỉ hoàn tác phần xóa người một lần về ảnh gốc, không lùi từng lần xóa.
+- Kiểm thử bằng giao diện chạy tự động; chưa thử trên máy Windows và điện thoại thật.
+
 ## Snapo Photo 2.1.0
 
 - **Sửa lỗi cập nhật Windows lặp lại:** bộ cập nhật chép bản mới vào sai thư mục (thư mục tạm của bản đóng gói 1 file) nên SnapoPhoto.exe thật không được thay và app cứ báo có bản mới. Nay chép đúng vào thư mục chứa SnapoPhoto.exe. Bản đang cài cần giải nén thủ công bản này một lần; từ đó cập nhật trong app sẽ hoạt động.

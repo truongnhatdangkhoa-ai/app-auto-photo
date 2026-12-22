@@ -499,6 +499,7 @@ public partial class MainView
         public UndoHistory<EditSnapshot> History = new(100);
         public List<BrushStroke> Strokes = new();
         public List<PixelImage> UndoFull = new();
+        public BackgroundState? Background;
         public string? Uri;
         public IImage? Thumb;
     }
@@ -513,7 +514,6 @@ public partial class MainView
     void RegisterNewDoc(string displayName)
     {
         if (_loadingFromSwitch || _full == null || _orig0 == null) return;
-        SaveCurrentDoc();
         var thumbBmp = _thumbSource != null ? BitmapConverter.ToBitmap(_thumbSource.Downscale(120)) : null;
         var d = new Doc { Name = displayName, FileName = _fileName, Full = _full, Orig0 = _orig0, SrcFile = _srcFile, Uri = _lastOpenedUri, Thumb = thumbBmp };
         _docs.Add(d);
@@ -539,6 +539,7 @@ public partial class MainView
         d.History = _hist2;
         d.Strokes = _strokes.ToList();
         d.UndoFull = _undoFull.ToList();
+        d.Background = CaptureBackground();
         d.FileName = _fileName;
     }
 
@@ -562,6 +563,7 @@ public partial class MainView
                 _strokes.Clear(); _strokes.AddRange(d.Strokes);
                 BrushUndoButton.IsEnabled = BrushClearButton.IsEnabled = _strokes.Count > 0;
                 RedrawStrokes();
+                RestoreBackground(d.Background);
                 _lastOpenedUri = d.Uri;
             }
             finally { _restoring = false; }
