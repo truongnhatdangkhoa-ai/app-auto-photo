@@ -7,7 +7,7 @@ Chỉnh ảnh tự động nhiều phong cách cho người **không biết gì 
 ## Tính năng
 
 - **10 phong cách**: Tự động, Tươi sáng, Phong cảnh, Hoàng hôn, Điện ảnh, Film cổ điển, Đen trắng, Chân dung mịn, Đồ ăn, Mát biển
-- **Tự động**: app phân tích ảnh (màu da, cây cỏ, bầu trời, độ sáng) rồi tự chọn phong cách hợp nhất
+- **Tự động**: app đọc ảnh rồi chỉnh theo từng vùng (khuôn mặt, vùng tối, bầu trời, chi tiết), làm đều màu da và mờ mụn khi có người
 - Thanh trượt cường độ, nút so sánh với ảnh gốc, tự cân bằng sáng và màu
 - **Giao diện chuyên nghiệp 6 trang**: Trang chủ, Chỉnh sửa ảnh, AI Studio, Hàng loạt, Thư viện, Cài đặt; màn hình chỉnh sửa có hộp công cụ, ảnh với so sánh Trước | Sau, bảng 4 tab (Điều chỉnh, AI Studio, Hiệu ứng, Xuất ảnh)
 - **Hoàn tác / Làm lại / Lịch sử** cho mọi thông số, đặt lại từng thanh (bấm đúp) hoặc tất cả, mở nhiều ảnh cùng lúc

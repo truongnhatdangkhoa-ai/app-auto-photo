@@ -71,6 +71,19 @@ var stamped = Pipeline.Run(scene, Looks.Auto, null, null, new ToolOptions { Wate
 Check(stamped.Width > 100 && stamped.Height > stamped.Width - 50, "chuỗi xử lý với chữ đóng dấu + khung + cắt");
 Check(ImageCodec.IsSupported("IMG_0001.JPG") && !ImageCodec.IsSupported("note.txt"), "nhận đúng đuôi file ảnh");
 
+// Mô hình khuôn mặt đóng gói trong app, thử trên ảnh thật (chân dung của NASA, phạm vi công cộng)
+{
+    var nasa = ImageCodec.Load(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "assets", "face_nasa.jpg")));
+    var faces = FaceService.Find(nasa);
+    Check(faces is { Count: 1 } && Math.Abs(faces[0].X + faces[0].W / 2 - 0.44) < 0.03 && Math.Abs(faces[0].Y + faces[0].H / 2 - 0.23) < 0.04, $"tìm khuôn mặt: đúng một mặt, đúng chỗ ({faces?.Count})");
+    Check(FaceService.Find(Scene(320, 200)) is { Count: 0 }, "tìm khuôn mặt: ảnh phong cảnh không có mặt nào");
+    var nice = Pipeline.Run(nasa, Looks.Auto, new ProcessOptions(), new AdvancedOptions { AutoEnhance = true, FaceFinder = FaceService.Find });
+    File.WriteAllBytes(Path.Combine(outDir, "auto_face.jpg"), ImageCodec.Encode(nice));
+    // hai mắt vẫn phải tối hơn hẳn da: bộ tự động cũ từng xóa mất mắt
+    double Dark(PixelImage im, (float X, float Y) p) { double m = 255; for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) { int i = (((int)(p.Y * im.Height) + dy) * im.Width + (int)(p.X * im.Width) + dx) * 4; m = Math.Min(m, im.Rgba[i + 1]); } return m; }
+    if (faces is { Count: > 0 }) Check(Dark(nice, faces[0].Points[0]) < 80 && Dark(nice, faces[0].Points[1]) < 80, "tự động làm đẹp mặt vẫn giữ nguyên hai mắt");
+}
+
 // Mô phỏng đúng luồng của xử lý hàng loạt: đọc JPEG -> xử lý -> ghi JPEG, với mọi phong cách + tính năng nâng cao
 var jpegBytes = ImageCodec.Encode(scene, OutputFormat.Jpeg);
 var advanced = new AdvancedOptions { Dehaze = 0.4, Sky = SkyMode.Enhance, Style = StyleTransfer.Learn(scene) };

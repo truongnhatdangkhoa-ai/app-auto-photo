@@ -25,7 +25,7 @@ public static class PhotoProcessor
         if (look.IsAuto) look = Looks.Suggest(stats!);
 
         var p = look.Params;
-        var lut = options.AutoCorrect ? AutoCorrection.FromStats(stats!).BuildLuts() : AutoCorrection.Identity.BuildLuts();
+        var lut = options.AutoCorrect ? AutoCorrection.For(src, stats!).BuildLuts() : AutoCorrection.Identity.BuildLuts();
         int w = src.Width, h = src.Height;
         var work = new byte[src.Rgba.Length];
 

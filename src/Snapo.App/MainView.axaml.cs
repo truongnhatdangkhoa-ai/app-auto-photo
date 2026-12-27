@@ -111,7 +111,7 @@ public partial class MainView : UserControl
         HookSlider(WmSizeSlider, WmSizeValue, "%", HasWatermark);
         HookSlider(WmOpacitySlider, WmOpacityValue, "%", HasWatermark);
         HookSlider(BrushSizeSlider, BrushSizeValue, "", false);
-        AutoEnhanceCheck.IsCheckedChanged += (_, _) => ScheduleRender();
+        AutoEnhanceCheck.IsCheckedChanged += (_, _) => { ScheduleRender(); StartThumbnails(); };
         StraightenCheck.IsCheckedChanged += (_, _) => ScheduleRender();
         SmartCropCheck.IsCheckedChanged += (_, _) => ScheduleRender();
         CropCombo.SelectionChanged += (_, _) => ScheduleRender();
@@ -226,6 +226,7 @@ public partial class MainView : UserControl
         SkinSmooth = SkinSlider.Value / 100.0,
         AutoEnhance = AutoEnhanceCheck.IsChecked == true,
         AutoStrength = AutoStrengthSlider.Value / 100.0,
+        FaceFinder = FaceService.Find,
         Sharpen = SharpenSlider.Value / 100.0,
         Blemish = BlemishSlider.Value / 100.0,
         Studio = StudioSlider.Value / 100.0,
@@ -522,12 +523,14 @@ public partial class MainView : UserControl
         int version = ++_thumbVersion;
         var opts = new ProcessOptions { AutoCorrect = AutoCheck.IsChecked == true };
         var looks = _items.Select(i => i.Look).ToArray();
+        // ô "Tự động" phải cho thấy đúng kết quả sẽ nhận được
+        var auto = AutoEnhanceCheck.IsChecked == true ? new AdvancedOptions { AutoEnhance = true, FaceFinder = FaceService.Find } : null;
         _ = Task.Run(() =>
         {
             for (int i = 0; i < looks.Length; i++)
             {
                 if (version != _thumbVersion) return;
-                var px = Pipeline.Run(src, looks[i], opts, null);
+                var px = Pipeline.Run(src, looks[i], opts, looks[i].IsAuto ? auto : null);
                 int index = i;
                 Dispatcher.UIThread.Post(() =>
                 {
