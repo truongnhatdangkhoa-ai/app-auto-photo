@@ -196,7 +196,7 @@
           <Expander x:Name="PanelAuto" Header="Tự động" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Classes="dock">
             <StackPanel Spacing="12" Margin="2,6,6,10">
             <CheckBox x:Name="AutoEnhanceCheck" Content="Tự động chỉnh như thợ chụp ảnh chuyên nghiệp" IsChecked="True" />
-            <TextBlock Text="App tự đọc ảnh (chân dung, phong cảnh, thiếu sáng...) rồi cân bằng màu, chỉnh sáng, kéo lại vùng cháy sáng và vùng tối, tăng tương phản, độ nét; có người thì làm mịn da." FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
+            <TextBlock Text="App tự đọc ảnh rồi chỉnh từng vùng: sáng mặt và vùng tối, làm nổi chi tiết, trời đậm hơn, nắng ấm, nét hơn. Có khuôn mặt thì làm đều màu da, mờ mụn." FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
             <Grid ColumnDefinitions="140,*,52">
               <TextBlock Text="Mức tự động" VerticalAlignment="Center" />
               <Slider x:Name="AutoStrengthSlider" Grid.Column="1" Minimum="0" Maximum="150" Value="100" />

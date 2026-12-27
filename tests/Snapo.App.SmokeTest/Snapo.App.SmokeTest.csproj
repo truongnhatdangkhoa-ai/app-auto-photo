@@ -17,4 +17,7 @@
     <ProjectReference Include="..\..\src\Snapo.App\Snapo.App.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="assets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

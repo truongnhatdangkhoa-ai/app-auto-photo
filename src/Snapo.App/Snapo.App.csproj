@@ -17,6 +17,9 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <!-- YuNet (OpenCV Zoo, MIT): tìm khuôn mặt, 0,2 MB nên đóng gói sẵn, không cần tải -->
+    <EmbeddedResource Include="Models\face_yunet_2023mar.onnx" LogicalName="face_yunet.onnx" />
+    <EmbeddedResource Include="Models\face_yunet_LICENSE.txt" LogicalName="face_yunet_LICENSE.txt" />
   </ItemGroup>
 
   <ItemGroup>

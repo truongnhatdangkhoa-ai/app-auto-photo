@@ -1,3 +1,19 @@
+## Snapo Photo 2.4.0
+
+Viết lại chế độ **Tự động** để ảnh đẹp lên thấy rõ, không chỉ đổi tông màu.
+
+- **Hết đổi màu oan:** trước đây ảnh bị chỉnh chồng hai lần (tự động rồi thêm một phong cách và một lần cân màu nữa), nên vật trắng ngả hồng, trời ngả tím. Nay chỉ chỉnh một lần, và chỉ cân màu khi các điểm gần trắng cho thấy ảnh thật sự bị ngả.
+- **Chỉnh theo từng vùng:** nâng vùng tối mà giữ chi tiết, hầu như không có quầng sáng; làm nổi vân đá, lá, mái ngói; trời xanh đậm và rõ mây; thêm nắng ấm ở vùng sáng; khử lớp mờ đục; ánh sáng dồn nhẹ về chủ thể.
+- **Nhận diện khuôn mặt** (chạy trên máy, có sẵn trong app, không cần tải): đo sáng theo mặt, làm sáng riêng mặt bị ngược sáng, làm đều màu da, mờ mụn và vết thâm. Mắt, lông mày, miệng, nốt ruồi đậm được chừa ra.
+- **Sửa lỗi nặng:** tự động không còn dùng bộ "xóa mụn" theo màu da, vốn có thể xóa cả mắt, răng và làm lông mèo lấm tấm.
+- Làm nét kiểu mới, không viền trắng quanh vật.
+- Thanh "Cường độ phong cách" nay tăng giảm cả chế độ Tự động; ô xem trước "Tự động" cho thấy đúng kết quả.
+
+### Giới hạn
+- Tự động không thay bầu trời. Trời trắng xóa vẫn trắng; muốn có hoàng hôn thì chọn thay bầu trời ở phần nâng cao.
+- Thanh "Xóa mụn" chỉnh tay vẫn là bộ cũ theo màu da, kéo cao có thể làm hỏng mắt, miệng.
+- Chưa thử trên máy Windows và điện thoại thật.
+
 ## Snapo Photo 2.1.0
 
 - **Sửa lỗi cập nhật Windows lặp lại:** bộ cập nhật chép bản mới vào sai thư mục (thư mục tạm của bản đóng gói 1 file) nên SnapoPhoto.exe thật không được thay và app cứ báo có bản mới. Nay chép đúng vào thư mục chứa SnapoPhoto.exe. Bản đang cài cần giải nén thủ công bản này một lần; từ đó cập nhật trong app sẽ hoạt động.
