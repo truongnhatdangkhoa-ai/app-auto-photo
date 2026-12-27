@@ -204,6 +204,7 @@ public partial class MainView : UserControl
         SetupShell();
         SetupHistory();
         SetupProject();
+        SetupDragDrop();
         _ready = true;
     }
 
@@ -318,11 +319,16 @@ public partial class MainView : UserControl
             FileTypeFilter = new[] { FilePickerFileTypes.ImageAll },
         });
         if (files.Count == 0) return;
+        ClearBatchFolder();
+        await LoadFileAsync(files[0]);
+    }
+
+    void ClearBatchFolder()
+    {
         _batchFolder = null;
         _batchFiles = new List<IStorageFile>();
         BatchButton.IsEnabled = false;
         BatchButton.Header = "Xử lý cả thư mục";
-        await LoadFileAsync(files[0]);
     }
 
     async Task LoadFileAsync(IStorageFile file)
@@ -426,17 +432,29 @@ public partial class MainView : UserControl
         var folders = await sp.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Chọn thư mục ảnh", AllowMultiple = false });
         if (folders.Count == 0) return;
 
-        var files = new List<IStorageFile>();
-        await foreach (var item in folders[0].GetItemsAsync())
-            if (item is IStorageFile f && ImageCodec.IsSupported(f.Name)) files.Add(f);
-        files.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-
+        var files = await ImagesInAsync(folders[0]);
         if (files.Count == 0)
         {
             SetStatus("Thư mục này không có ảnh (hỗ trợ JPG, PNG, BMP, WebP).");
             return;
         }
-        _batchFolder = folders[0];
+        await OpenFolderFilesAsync(folders[0], files);
+    }
+
+    /// <summary>Các ảnh nằm ngay trong thư mục, xếp theo tên.</summary>
+    static async Task<List<IStorageFile>> ImagesInAsync(IStorageFolder folder)
+    {
+        var files = new List<IStorageFile>();
+        await foreach (var item in folder.GetItemsAsync())
+            if (item is IStorageFile f && ImageCodec.IsSupported(f.Name)) files.Add(f);
+        files.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        return files;
+    }
+
+    /// <summary>Mở ảnh đầu tiên và để sẵn cả danh sách cho “Xử lý cả thư mục”.</summary>
+    async Task OpenFolderFilesAsync(IStorageFolder? folder, List<IStorageFile> files)
+    {
+        _batchFolder = folder;
         _batchFiles = files;
         BatchButton.IsEnabled = true;
         BatchButton.Header = $"Xử lý cả thư mục ({files.Count} ảnh)";

@@ -123,7 +123,7 @@
               </Border>
             </Grid>
             <StackPanel x:Name="EmptyHint" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" IsHitTestVisible="False">
-          <TextBlock Text="Chọn một ảnh để bắt đầu" FontSize="18" HorizontalAlignment="Center" Opacity="0.85" />
+          <TextBlock x:Name="EmptyHintTitle" Text="Chọn một ảnh để bắt đầu" FontSize="18" HorizontalAlignment="Center" Opacity="0.85" />
           <TextBlock Text="Rồi chọn phong cách ở tab “Hiệu ứng”. Xong!" FontSize="13" HorizontalAlignment="Center" Opacity="0.55" />
         </StackPanel>
             <Border x:Name="OriginalBadge" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
@@ -708,5 +708,15 @@
 
     <!-- Thanh điều hướng dưới (điện thoại) -->
     <Border x:Name="NavBottom" Grid.Row="4" Background="#1C1F23" BorderBrush="#2E3238" BorderThickness="0,1,0,0" IsVisible="False" Padding="2" />
+
+    <!-- Lớp phủ khi đang kéo ảnh vào cửa sổ -->
+    <Border x:Name="DropOverlay" Grid.Row="0" Grid.RowSpan="5" IsVisible="False" IsHitTestVisible="False" Background="#CC101214" Padding="20">
+      <Border BorderBrush="#2DD4BF" BorderThickness="3" CornerRadius="16">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+          <TextBlock x:Name="DropOverlayText" Text="Thả ảnh vào đây để mở" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock Text="Nhận ảnh JPG, PNG, BMP, WebP, thư mục ảnh và dự án .snapo" FontSize="13" Opacity="0.7" TextAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </Border>
   </Grid>
 </UserControl>

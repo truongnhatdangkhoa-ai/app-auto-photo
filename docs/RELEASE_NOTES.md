@@ -1,3 +1,13 @@
+## Snapo Photo 2.5.0
+
+- **Kéo ảnh thả vào app (Windows):** kéo ảnh từ thư mục hoặc màn hình máy tính rồi thả vào bất kỳ chỗ nào trong cửa sổ là ảnh được mở. Khi kéo vào, app hiện khung báo chỗ thả.
+- Thả nhiều ảnh cùng lúc thì các ảnh nằm trong dải ảnh bên dưới (tối đa 10 ảnh mỗi lần thả).
+- Thả một thư mục thì app mở ảnh đầu tiên và để sẵn “Xử lý cả thư mục”. Thả ở trang Hàng loạt thì ảnh vào danh sách xử lý.
+- Thả file dự án `.snapo` thì mở lại dự án.
+
+### Giới hạn
+- Chưa thử trên máy Windows thật. Không thả được khi app đang xử lý hàng loạt.
+
 ## Snapo Photo 2.1.0
 
 - **Sửa lỗi cập nhật Windows lặp lại:** bộ cập nhật chép bản mới vào sai thư mục (thư mục tạm của bản đóng gói 1 file) nên SnapoPhoto.exe thật không được thay và app cứ báo có bản mới. Nay chép đúng vào thư mục chứa SnapoPhoto.exe. Bản đang cài cần giải nén thủ công bản này một lần; từ đó cập nhật trong app sẽ hoạt động.

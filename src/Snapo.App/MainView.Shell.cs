@@ -477,10 +477,7 @@ public partial class MainView
         if (sp == null) return;
         var folders = await sp.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Chọn thư mục ảnh", AllowMultiple = false });
         if (folders.Count == 0) return;
-        var files = new List<IStorageFile>();
-        await foreach (var item in folders[0].GetItemsAsync())
-            if (item is IStorageFile f && ImageCodec.IsSupported(f.Name)) files.Add(f);
-        files.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        var files = await ImagesInAsync(folders[0]);
         _batchFolder = folders[0];
         _batchOutFolder = null;
         _batchFiles = files;
