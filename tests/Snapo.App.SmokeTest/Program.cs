@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Snapo.App;
 using Snapo.Core;
@@ -247,6 +250,83 @@ try
     }
     view.ShowPageForTest(AppPage.Edit);
     Pump(300);
+
+    // --- Kéo thả: gửi đúng sự kiện kéo thả của cửa sổ, với file thật trên đĩa ---
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "snapo-drop-" + Guid.NewGuid().ToString("N"));
+        string sub = Path.Combine(dir, "thu muc anh");
+        Directory.CreateDirectory(sub);
+        string File1(string path, byte[] data) { File.WriteAllBytes(path, data); return path; }
+        string a = File1(Path.Combine(dir, "ảnh một.jpg"), ImageCodec.Encode(Scene(500, 300), OutputFormat.Jpeg)), b = File1(Path.Combine(dir, "hai.PNG"), ImageCodec.Encode(Scene(300, 200), OutputFormat.Png));
+        string bad = File1(Path.Combine(dir, "hong.jpg"), new byte[] { 1, 2, 3 }), txt = File1(Path.Combine(dir, "ghi chu.txt"), new byte[] { 65 });
+        for (int i = 0; i < 3; i++) File1(Path.Combine(sub, $"s{i}.jpg"), jpegBytes);
+        File1(Path.Combine(sub, "khac.txt"), new byte[] { 65 });
+        string proj = File1(Path.Combine(dir, "du an.snapo"), Array.Empty<byte>());
+
+        DataObject Data(params string[] paths)
+        {
+            var items = new List<IStorageItem>();
+            foreach (var p in paths)
+            {
+                Task<IStorageItem?> t = Directory.Exists(p) ? Folder(p) : OneFile(p);
+                PumpUntil(t, 5000);
+                items.Add(t.Result ?? throw new IOException("không tạo được mục kéo thả: " + p));
+            }
+            var d = new DataObject();
+            d.Set(DataFormats.Files, items);
+            return d;
+            async Task<IStorageItem?> Folder(string p) => await win.StorageProvider.TryGetFolderFromPathAsync(p);
+            async Task<IStorageItem?> OneFile(string p) => await win.StorageProvider.TryGetFileFromPathAsync(p);
+        }
+        var at = new Point(500, 400);
+        void Send(RawDragEventType type, IDataObject d) { win.DragDrop(at, type, d, DragDropEffects.Copy | DragDropEffects.Move); Pump(100); }
+        void Drop(params string[] paths)
+        {
+            var d = Data(paths);
+            Send(RawDragEventType.DragEnter, d); Send(RawDragEventType.DragOver, d); Send(RawDragEventType.Drop, d);
+            var end = DateTime.UtcNow.AddSeconds(40);
+            while (view.DropBusyForTest && DateTime.UtcNow < end) Pump(50);
+            Pump(300);
+        }
+
+        var one = Data(a);
+        Send(RawDragEventType.DragEnter, one); Send(RawDragEventType.DragOver, one);
+        Check(view.DropOverlayVisibleForTest, "kéo ảnh vào cửa sổ thì hiện khung thả ảnh");
+        Shot(win, "22-desktop-keo-tha");
+        Send(RawDragEventType.DragLeave, one);
+        Check(!view.DropOverlayVisibleForTest, "kéo ảnh ra ngoài thì khung biến mất");
+        var text = new DataObject(); text.Set(DataFormats.Text, "chữ");
+        Send(RawDragEventType.DragEnter, text); Send(RawDragEventType.DragOver, text);
+        Check(!view.DropOverlayVisibleForTest, "kéo chữ vào thì app không nhận");
+        Send(RawDragEventType.DragLeave, text);
+
+        int docs = view.DocCountForTest;
+        Drop(a);
+        Check(view.DocCountForTest == docs + 1 && view.StatusForTest.Contains("ảnh một.jpg") && !view.DropOverlayVisibleForTest, $"thả một ảnh thì ảnh được mở ({view.StatusForTest})");
+        view.SetGradeForTest(exposure: 25, temperature: 0, clarity: 0, saturation: 0);
+        Pump(700);
+        File1(proj, view.BuildProjectBytesForTest());
+        view.SetGradeForTest(0, 0, 0, 0);
+        Pump(700);
+
+        docs = view.DocCountForTest;
+        Drop(a, bad, b, txt);
+        Check(view.DocCountForTest == docs + 2 && view.StatusForTest.Contains("Đã mở 2 ảnh. 1 ảnh không đọc được"), "thả nhiều ảnh: mở ảnh tốt, báo ảnh hỏng, bỏ qua file khác");
+        docs = view.DocCountForTest;
+        Drop(txt);
+        Check(view.DocCountForTest == docs && view.StatusForTest.Contains("Không có ảnh nào"), "thả file không phải ảnh thì báo rõ");
+        view.ShowPageForTest(AppPage.Home);
+        Drop(sub);
+        Check(view.DocCountForTest == docs + 1 && view.BatchCountForTest == 3 && view.CurrentPage == AppPage.Edit, "thả thư mục: mở ảnh đầu, để sẵn 3 ảnh cho hàng loạt");
+        view.ShowPageForTest(AppPage.Batch);
+        docs = view.DocCountForTest;
+        Drop(a, b, sub);
+        Check(view.DocCountForTest == docs && view.BatchCountForTest == 5 && view.CurrentPage == AppPage.Batch, "thả ở trang Hàng loạt thì vào danh sách xử lý");
+        Drop(proj);
+        Pump(600);
+        Check(view.CurrentPage == AppPage.Edit && Math.Abs(view.ExposureForTest - 25) < 0.01, "thả dự án .snapo thì mở lại đúng thông số");
+        Directory.Delete(dir, true);
+    }
     win.Close();
 
     var phoneView = new MainView();

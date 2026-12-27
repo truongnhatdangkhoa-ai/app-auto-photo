@@ -111,10 +111,17 @@ public partial class MainView
         if (sp == null) return;
         var files = await sp.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Mở dự án", AllowMultiple = false, FileTypeFilter = new[] { ProjectType } });
         if (files.Count == 0) return;
+        await OpenProjectFileAsync(files[0]);
+    }
+
+    async Task OpenProjectFileAsync(IStorageFile file)
+    {
+        var sp = Storage;
+        if (sp == null) return;
         try
         {
             byte[] raw;
-            await using (var rs = await files[0].OpenReadAsync())
+            await using (var rs = await file.OpenReadAsync())
             {
                 var ms = new MemoryStream();
                 await rs.CopyToAsync(ms);
