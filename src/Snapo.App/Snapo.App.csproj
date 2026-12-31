@@ -29,6 +29,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- MediaPipe selfie multiclass (Google, Apache-2.0): tách tóc, da, áo, nền; 8 MB nên đóng gói sẵn, không cần tải -->
+    <EmbeddedResource Include="Models\selfie_multiclass.onnx" LogicalName="selfie_multiclass.onnx" />
+    <EmbeddedResource Include="Models\selfie_multiclass_LICENSE.txt" LogicalName="selfie_multiclass_LICENSE.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Snapo.Core\Snapo.Core.csproj" />
     <ProjectReference Include="..\Snapo.Imaging\Snapo.Imaging.csproj" />
     <ProjectReference Include="..\Snapo.Services\Snapo.Services.csproj" />

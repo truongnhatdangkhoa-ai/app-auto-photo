@@ -1,3 +1,17 @@
+## Snapo Photo 2.7.0
+
+Thêm **Làm gọn tóc rối** (tab AI Studio, mục Cứu ảnh mờ, ảnh tối, tóc rối): bấm một nút là app xóa sợi tóc bay lòa xòa quanh đầu và tóc con bết trên trán.
+
+- **Chạy trên máy, không phải tải:** mô hình tách tóc của Google MediaPipe (Apache-2.0, 8 MB) có sẵn trong app, ảnh không bị gửi đi.
+- Sợi tóc được lấp bằng nền hoặc da ngay cạnh. Khối tóc chính, mắt, lông mày, mũi, miệng được chừa ra. Chân tóc nhạt dần ra trán nên không thành đường cắt.
+- Ảnh nhiều người thì làm cho từng người, tối đa 8 mặt lớn nhất. Hoàn tác được, kéo “Mức AI” để giảm bớt.
+
+### Giới hạn
+- Nền nhiều lá cây, hoa văn ngay sau đầu thì app để lại phần lớn sợi tóc bay ở phía đó, vì không phân biệt chắc được tóc với lá.
+- Nền có cỏ, cành mảnh sát tóc có thể bị mờ đi một chút.
+- Cần thấy khuôn mặt; ảnh chụp từ sau lưng hoặc mặt quá nhỏ thì app để nguyên. Chưa có trong xử lý hàng loạt.
+- Chưa thử trên máy Windows và điện thoại thật.
+
 ## Snapo Photo 2.6.0
 
 Thêm **Cứu ảnh mờ, ảnh tối** (tab AI Studio): bấm “Làm nét và sáng ảnh” là app tự đo rồi làm cả hai.
