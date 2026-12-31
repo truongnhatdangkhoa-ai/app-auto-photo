@@ -422,7 +422,7 @@
             <TextBlock Text="Làm mịn da, xóa mụn và ánh sáng studio dựa trên màu da và vị trí vùng da, chưa nhận diện khuôn mặt bằng AI." FontSize="12" Opacity="0.55" TextWrapping="Wrap" />
                         </StackPanel>
           </Expander>
-          <Expander x:Name="PanelRestore" Header="Cứu ảnh mờ, ảnh tối" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Classes="dock">
+          <Expander x:Name="PanelRestore" Header="Cứu ảnh mờ, ảnh tối, tóc rối" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Classes="dock">
             <StackPanel Spacing="12" Margin="2,6,6,10">
               <TextBlock Text="Ảnh bị mờ, nhòe hoặc chụp thiếu sáng: bấm nút dưới, app tự đo rồi làm nét bằng AI và làm sáng phần tối. Chạy ngay trên máy, không cần mạng, ảnh không bị gửi đi đâu." FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
               <Button x:Name="AiRescueButton" Content="Làm nét và sáng ảnh" Classes="primary" Padding="14,9" IsEnabled="False" />
@@ -435,6 +435,7 @@
                 <Button x:Name="AiLightButton" Content="Chỉ làm sáng" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
                 <Button x:Name="AiFaceButton" Content="Phục hồi khuôn mặt" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
                 <Button x:Name="AiMotionButton" Content="Khử nhòe rung tay" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
+                <Button x:Name="AiHairButton" Content="Làm gọn tóc rối" Margin="0,0,8,6" Padding="14,8" IsEnabled="False" />
               </WrapPanel>
               <Grid ColumnDefinitions="140,*,52">
                 <TextBlock Text="Mức AI" VerticalAlignment="Center" />
@@ -446,7 +447,7 @@
                 <Slider x:Name="LowLightSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="0" />
                 <TextBlock x:Name="LowLightValue" Grid.Column="2" Text="0%" TextAlignment="Right" VerticalAlignment="Center" Opacity="0.8" />
               </Grid>
-              <TextBlock Text="Lần đầu dùng, app tải mô hình: khuôn mặt 281 MB, rung tay 67 MB. Mặt quá mờ thì AI phải đoán chi tiết nên có thể không giống người thật hoàn toàn; đừng dùng cho ảnh giấy tờ. Muốn phóng to 2 đến 4 lần: chọn ở tab Xuất ảnh, mục Kích thước." FontSize="12" Opacity="0.55" TextWrapping="Wrap" />
+              <TextBlock Text="Lần đầu dùng, app tải mô hình: khuôn mặt 281 MB, rung tay 67 MB. Mặt quá mờ thì AI phải đoán chi tiết nên có thể không giống người thật hoàn toàn; đừng dùng cho ảnh giấy tờ. Làm gọn tóc rối có sẵn trong app, không phải tải: xóa sợi tóc bay quanh đầu và tóc con trên trán. Muốn phóng to 2 đến 4 lần: chọn ở tab Xuất ảnh, mục Kích thước." FontSize="12" Opacity="0.55" TextWrapping="Wrap" />
             </StackPanel>
           </Expander>
               </StackPanel>
@@ -600,7 +601,7 @@
           <Button x:Name="AiGoBackground" Content="Xóa nền / Thay nền" Padding="16,10" Margin="0,0,10,10" />
           <Button x:Name="AiGoPeople" Content="Xóa người / vật" Padding="16,10" Margin="0,0,10,10" />
           <Button x:Name="AiGoPortrait" Content="Làm đẹp chân dung" Padding="16,10" Margin="0,0,10,10" />
-          <Button x:Name="AiGoRestore" Content="Cứu ảnh mờ, ảnh tối" Padding="16,10" Margin="0,0,10,10" />
+          <Button x:Name="AiGoRestore" Content="Cứu ảnh mờ, ảnh tối, tóc rối" Padding="16,10" Margin="0,0,10,10" />
         </WrapPanel>
         <TextBlock Text="Mô hình đã cài" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,0" />
         <StackPanel x:Name="ModelCards" Spacing="10" />

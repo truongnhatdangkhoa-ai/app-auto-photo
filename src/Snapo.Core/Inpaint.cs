@@ -33,6 +33,29 @@ public static class Inpaint
         }
         if (!anyKnown) return src;
 
+        Fill(level0);
+
+        // Thêm chút hạt giống ảnh gốc để vùng được vá không bị "nhựa"
+        double sigma = Math.Min(SceneAdvisor.EstimateNoise(src), 3.0);
+        var dst = (byte[])src.Rgba.Clone();
+        for (int p = 0; p < n; p++)
+        {
+            if (hole[p] <= 127) continue;
+            float noise = sigma > 0.3 ? Noise(p) * (float)sigma : 0f;
+            for (int c = 0; c < 3; c++)
+            {
+                float v = level0.Rgb[p * 3 + c] + noise;
+                dst[p * 4 + c] = (byte)(v < 0 ? 0 : (v > 255 ? 255 : v + 0.5f));
+            }
+        }
+        return new PixelImage(w, h, dst);
+    }
+
+    /// <summary>Lấp các điểm có trọng số 0 trong mảng RGB (w*h*3) bằng màu nội suy từ các điểm đã biết quanh đó. Sửa ngay trên mảng.</summary>
+    internal static void Fill(float[] rgb, float[] known, int w, int h) => Fill(new Level { W = w, H = h, Rgb = rgb, Wt = known });
+
+    static void Fill(Level level0)
+    {
         // Pull: thu nhỏ, chỉ lấy trung bình các điểm đã biết
         var levels = new List<Level> { level0 };
         while (levels[^1].W > 1 || levels[^1].H > 1)
@@ -78,21 +101,6 @@ public static class Inpaint
                     fine.Wt[i] = 1f;
                 }
         }
-
-        // Thêm chút hạt giống ảnh gốc để vùng được vá không bị "nhựa"
-        double sigma = Math.Min(SceneAdvisor.EstimateNoise(src), 3.0);
-        var dst = (byte[])src.Rgba.Clone();
-        for (int p = 0; p < n; p++)
-        {
-            if (hole[p] <= 127) continue;
-            float noise = sigma > 0.3 ? Noise(p) * (float)sigma : 0f;
-            for (int c = 0; c < 3; c++)
-            {
-                float v = level0.Rgb[p * 3 + c] + noise;
-                dst[p * 4 + c] = (byte)(v < 0 ? 0 : (v > 255 ? 255 : v + 0.5f));
-            }
-        }
-        return new PixelImage(w, h, dst);
     }
 
     static void Sample(Level l, float x, float y, out float r, out float g, out float b)
@@ -110,7 +118,7 @@ public static class Inpaint
         }
     }
 
-    static float Noise(int p)
+    internal static float Noise(int p)
     {
         unchecked
         {

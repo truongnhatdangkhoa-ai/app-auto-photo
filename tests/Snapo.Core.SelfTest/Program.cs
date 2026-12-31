@@ -825,6 +825,48 @@ static class SelfTests
             Check(At(white, 260, 190) == 255 && At(white, 20, 20) == At(blur2, 20, 20) && At(white, 470, 350) == At(blur2, 470, 350), "phục hồi mặt: chỉ đổi trong vùng mặt");
             Check(FaceRestore.Pick(new[] { Face(2.0, 0, 250, 190) }, 500, 380).Count == 0 && ReferenceEquals(FaceRestore.Apply(blur2, Array.Empty<FaceBox>(), t => t), blur2), "mặt đã lớn và rõ hoặc không có mặt: để nguyên");
 
+            // làm gọn tóc: đầu vẽ tay, mạng giả trả đúng vùng đã vẽ (tóc phủ quanh mặt, nền trơn)
+            {
+                const int S = 400;
+                bool InFace(double x, double y) => Math.Pow((x - 200) / 58, 2) + Math.Pow((y - 200) / 75, 2) < 1;
+                bool InHair(double x, double y) => !InFace(x, y) && y < 230 && Math.Pow((x - 200) / 88, 2) + Math.Pow((y - 185) / 98, 2) < 1;
+                var head = new PixelImage(S, S);
+                for (int y = 0; y < S; y++) for (int x = 0; x < S; x++)
+                {
+                    int i = (y * S + x) * 4; var (r, g, b) = InFace(x, y) ? (215, 170, 150) : InHair(x, y) ? (45, 35, 30) : (150, 165, 175);
+                    head.Rgba[i] = (byte)r; head.Rgba[i + 1] = (byte)g; head.Rgba[i + 2] = (byte)b; head.Rgba[i + 3] = 255;
+                }
+                var fly = head.Clone(); var onAir = new List<int>(); var onBrow = new List<int>();
+                void Strand(int x, int y, List<int> to, bool count) { int i = (y * S + x) * 4; fly.Rgba[i] = 45; fly.Rgba[i + 1] = 35; fly.Rgba[i + 2] = 30; if (count) to.Add(i); }
+                for (int t = 0; t < 34; t++) { Strand(262 + t, 118 - t, onAir, t > 4); Strand(263 + t, 118 - t, onAir, t > 4); }
+                for (int t = 0; t < 26; t++) { Strand(196 + t / 3, 124 + t, onBrow, t > 14); Strand(197 + t / 3, 124 + t, onBrow, t > 14); }
+                var box = new FaceBox(142f / S, 125f / S, 116f / S, 150f / S, 0.9f, new[] { (176f / S, 190f / S), (224f / S, 190f / S), (200f / S, 215f / S), (180f / S, 240f / S), (220f / S, 240f / S) });
+                // khung cắt quanh đầu, tính như trong HairTidy
+                double side = Math.Max(116, 150 * 0.8), cx0 = (int)(200 - side * 2), cx1 = (int)(200 + side * 2), cy0 = Math.Max(0, (int)(125 - side * 1.2)), cy1 = Math.Min(S, (int)(125 + side * 2.8));
+                cx0 = Math.Max(0, cx0); cx1 = Math.Min(S, cx1);
+                float[] Parse(float[] rgb)
+                {
+                    int N = HairTidy.ModelSize; var o = new float[N * N * 6];
+                    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                    {
+                        double px = cx0 + (x + 0.5) * (cx1 - cx0) / N, py = cy0 + (y + 0.5) * (cy1 - cy0) / N;
+                        bool lock_ = InFace(px, py) && py < 152 && Math.Abs(px - 196 - (py - 124) / 3) < 2.5;
+                        o[(y * N + x) * 6 + (lock_ || InHair(px, py) ? 1 : InFace(px, py) ? 3 : 0)] = 12;
+                    }
+                    return o;
+                }
+                var tidy = HairTidy.Apply(fly, new[] { box }, Parse, out int people);
+                double Off(PixelImage p, List<int> at) => at.Average(i => Math.Abs(p.Rgba[i] - head.Rgba[i]));
+                Check(people == 1 && Off(tidy, onAir) < 12, $"làm gọn tóc: sợi bay trên nền được xóa (lệch {Off(fly, onAir):0} còn {Off(tidy, onAir):0})");
+                Check(Off(tidy, onBrow) < 30, $"làm gọn tóc: tóc con trên trán được xóa (lệch {Off(fly, onBrow):0} còn {Off(tidy, onBrow):0})");
+                bool kept = true;
+                for (int y = 0; y < S; y++) for (int x = 0; x < S; x++)
+                    if (y > 180 && InFace(x, y) || Math.Pow((x - 200) / 80.0, 2) + Math.Pow((y - 185) / 90.0, 2) < 1 && InHair(x, y)) kept &= tidy.Rgba[(y * S + x) * 4] == fly.Rgba[(y * S + x) * 4];
+                Check(kept, "làm gọn tóc: khối tóc chính, mắt, mũi, miệng giữ nguyên từng điểm");
+                Check(ReferenceEquals(HairTidy.Apply(fly, Array.Empty<FaceBox>(), Parse, out int nobody), fly) && nobody == 0, "làm gọn tóc: không có mặt thì trả lại chính ảnh đó");
+                Check(ReferenceEquals(HairTidy.Apply(fly, new[] { box }, r => new float[256 * 256 * 6], out _), fly), "làm gọn tóc: mô hình không thấy tóc thì để nguyên");
+            }
+
             double AvgGreen(PixelImage p) { double m = 0; for (int i = 0; i < p.Rgba.Length; i += 4) m += p.Rgba[i + 1]; return m / (p.Rgba.Length / 4); }
             var night = Edges(400, 300, 10, 40); var day = Edges(400, 300, 120, 220);
             double lvNight = LowLight.Suggest(night), lvDay = LowLight.Suggest(day);

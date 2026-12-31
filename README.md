@@ -14,7 +14,7 @@ Chỉnh ảnh tự động nhiều phong cách cho người **không biết gì 
 - **Dự án `.snapo`** (chỉ lưu cách chỉnh, không đụng ảnh gốc) và bản nháp tự lưu
 - **Xuất ảnh**: JPEG/PNG, chất lượng, kích thước tối đa, giữ thông tin ảnh gốc (EXIF)
 - **AI chạy trên máy** (tải một lần, dùng offline): tách nền / thay nền, xóa người lọt vào ảnh; trang AI Studio quản lý mô hình
-- **Cứu ảnh mờ, ảnh tối**: AI làm nét, phục hồi khuôn mặt, khử nhòe rung tay, phóng to 2 đến 4 lần, làm sáng riêng vùng tối; dùng được cho cả thư mục
+- **Cứu ảnh mờ, ảnh tối**: AI làm nét, phục hồi khuôn mặt, khử nhòe rung tay, phóng to 2 đến 4 lần, làm sáng riêng vùng tối, làm gọn tóc rối; dùng được cho cả thư mục
 - **Xử lý hàng loạt** nhiều ảnh hoặc cả thư mục, có tiến độ, nút Dừng, báo cáo; kết quả có đuôi `_snapo`, không bao giờ đè ảnh gốc
 - **Nâng cao**: khử sương mù, làm đậm hoặc thay bầu trời, học phong cách màu từ một ảnh mẫu
 - Tự xoay ảnh đúng chiều theo EXIF (ảnh chụp bằng điện thoại)

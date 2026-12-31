@@ -6,7 +6,7 @@ using Snapo.Services;
 namespace Snapo.App;
 
 /// <summary>
-/// Cứu ảnh mờ, ảnh tối: làm nét, phục hồi khuôn mặt, khử nhòe rung tay bằng AI (thay ảnh đang chỉnh, hoàn tác được)
+/// Cứu ảnh mờ, ảnh tối: làm nét, phục hồi khuôn mặt, khử nhòe rung tay, làm gọn tóc rối bằng AI (thay ảnh đang chỉnh, hoàn tác được)
 /// và thanh làm sáng ảnh tối (nằm trong chuỗi xử lý).
 /// </summary>
 public partial class MainView
@@ -30,6 +30,7 @@ public partial class MainView
         AiSharpButton.Click += async (_, _) => await SharpenAiAsync();
         AiFaceButton.Click += async (_, _) => await RestoreFacesAsync();
         AiMotionButton.Click += async (_, _) => await RemoveMotionAsync();
+        AiHairButton.Click += async (_, _) => await TidyHairAsync();
         AiLightButton.Click += (_, _) => { if (BrightenDark() is { } note) AiRestoreStatus.Text = note; };
         AiRestoreCancel.Click += (_, _) => _restoreCts?.Cancel();
         UpdateRestoreUi();
@@ -38,7 +39,7 @@ public partial class MainView
     void UpdateRestoreUi()
     {
         bool idle = _restoreCts == null;
-        foreach (var b in new[] { AiRescueButton, AiSharpButton, AiFaceButton, AiMotionButton }) b.IsEnabled = _full != null && idle && !_busyBatch;
+        foreach (var b in new[] { AiRescueButton, AiSharpButton, AiFaceButton, AiMotionButton, AiHairButton }) b.IsEnabled = _full != null && idle && !_busyBatch;
         AiLightButton.IsEnabled = _full != null;
         AiRestoreCancel.IsVisible = AiRestoreProgress.IsVisible = !idle;
     }
@@ -71,6 +72,16 @@ public partial class MainView
     Task RemoveMotionAsync() => RunAiAsync(AiMotionButton, ModelCatalog.MotionDeblur, "Đang khử nhòe rung tay", (img, progress, ct) =>
         (RestoreService.RemoveMotion(img, progress, ct), "Đã khử nhòe rung tay. " + LevelHint));
 
+    Task TidyHairAsync() => RunAiAsync(AiHairButton, null, "Đang làm gọn tóc", (img, progress, ct) =>
+    {
+        var result = HairService.Tidy(img, out int count, progress, ct);
+        return (result, count == 0 ? "Không có gì để làm gọn: app không thấy khuôn mặt đủ lớn nhìn về phía máy ảnh, hoặc tóc đã gọn sẵn."
+            : $"Đã làm gọn tóc cho {count} người. {LevelHint}");
+    });
+
+    /// <summary>Tóc lấp dở sẽ còn bóng mờ của sợi cũ, nên từ mức mặc định 90% trở lên là lấp hẳn.</summary>
+    double AiAmount(Button? kind) => ReferenceEquals(kind, AiHairButton) ? Math.Min(1, AiSharpSlider.Value / 90.0) : AiSharpSlider.Value / 100.0;
+
     /// <summary>Chạy một phép AI trên ảnh đang chỉnh: tải mô hình nếu cần, có tiến độ, dừng được, hoàn tác được.</summary>
     async Task RunAiAsync(Button kind, ModelInfo? model, string doing, Func<PixelImage, IProgress<double>, CancellationToken, (PixelImage Image, string Note)> work)
     {
@@ -97,7 +108,7 @@ public partial class MainView
             }
             AiRestoreProgress.Value = 0;
             AiRestoreStatus.Text = doing + " ngay trên máy...";
-            double amount = AiSharpSlider.Value / 100.0;
+            double amount = AiAmount(kind);
             var progress = Show(doing + " ngay trên máy");
             var (ai, result, note) = await Task.Run(() =>
             {
@@ -133,7 +144,7 @@ public partial class MainView
         int ticket = ++_restoreTicket;
         await Task.Delay(140);
         if (ticket != _restoreTicket || _restoreFrom is not { } from || _restoreAi is not { } ai || !ReferenceEquals(_full, _restoreResult)) return;
-        double amount = AiSharpSlider.Value / 100.0;
+        double amount = AiAmount(_restoreKind);
         var current = _full;
         var result = await Task.Run(() => Restore.Blend(from, ai, amount));
         if (ticket != _restoreTicket || !ReferenceEquals(_full, current)) return;
@@ -178,6 +189,7 @@ public partial class MainView
     public Task SharpenAiForTest() => SharpenAiAsync();
     public Task RestoreFacesForTest() => RestoreFacesAsync();
     public Task RemoveMotionForTest() => RemoveMotionAsync();
+    public Task TidyHairForTest() => TidyHairAsync();
     public Task RescueForTest() { BrightenDark(); return SharpenAiAsync(); }
     public PixelImage? FullForTest => _full;
     public double LowLightForTest => LowLightSlider.Value;

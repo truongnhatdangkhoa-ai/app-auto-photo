@@ -352,6 +352,31 @@ catch (Exception ex)
     var big = MainView.BatchAiForTest(blurred, true, false, false, 2);
     Check(big.Width == 720 && big.Height == 520, "hàng loạt: làm nét rồi phóng to 2 lần");
 
+    // làm gọn tóc: vẽ thêm vài sợi tóc bay vào ảnh chân dung thật rồi bấm nút, mô hình đóng gói sẵn phải tìm và xóa được
+    {
+        var neat = ImageCodec.Load(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "assets", "face_nasa.jpg")));
+        var messy = neat.Clone();
+        var drawn = new List<int>();
+        for (int k = 0; k < 4; k++) for (int q = 0; q < 220; q++)
+        {
+            double t = q / 220.0; int x = (int)(166 - k * 5 - 40 * t), y = (int)(62 + k * 9 - 22 * t * t);
+            int i = (y * messy.Width + x) * 4; messy.Rgba[i] = 70; messy.Rgba[i + 1] = 55; messy.Rgba[i + 2] = 40;
+            if (t > 0.6) drawn.Add(i);
+        }
+        double Off(PixelImage p) => drawn.Average(i => Math.Abs(p.Rgba[i] - neat.Rgba[i]));
+        PumpUntil(view.LoadImageAsync(messy, "toc-roi.jpg"), 20000);
+        PumpUntil(view.TidyHairForTest(), 60000); Pump(400);
+        var tidy = view.FullForTest!;
+        Check(view.RestoreStatusForTest.StartsWith("Đã làm gọn tóc cho 1") && Off(tidy) < Off(messy) * 0.2, $"làm gọn tóc bằng mô hình thật: sợi bay biến mất (lệch {Off(messy):0} còn {Off(tidy):0})");
+        bool same = true;
+        for (int y = 95; y < 170; y++) for (int x = 200; x < 250; x++) same &= tidy.Rgba[(y * neat.Width + x) * 4] == neat.Rgba[(y * neat.Width + x) * 4];
+        Check(same, "làm gọn tóc: giữa mặt giữ nguyên từng điểm");
+        Shot(win, "hair");
+        PumpUntil(view.LoadImageAsync(Scene(400, 300), "khong-nguoi.jpg"), 20000);
+        PumpUntil(view.TidyHairForTest(), 60000); Pump(200);
+        Check(view.RestoreStatusForTest.StartsWith("Không có gì"), "làm gọn tóc: ảnh không có người thì để nguyên và nói rõ");
+    }
+
     // hai mô hình tải thêm: khuôn mặt và rung tay, chạy đúng đường người dùng bấm (gồm cả tải về và kiểm SHA-256)
     RestoreService.UseDirectory(Path.Combine(Path.GetTempPath(), "snapo-test-models"));
     var reachable = false;
