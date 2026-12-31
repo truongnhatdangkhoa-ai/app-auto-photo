@@ -347,6 +347,29 @@ catch (Exception ex)
     Check(ReferenceEquals(view.FullForTest, fixedImg), "bấm làm nét lần nữa: không chồng lên bản đã nét");
     view.SetAiSharpForTest(0); Pump(800);
     Check(view.FullForTest!.Rgba.AsSpan().SequenceEqual(blurred.Rgba), "kéo mức làm nét về 0%: trả lại đúng ảnh cũ");
+    view.SetAiSharpForTest(90);
+    Check(view.EnlargeNoteForTest(4).Contains("1440×1040"), "phóng to khi lưu: báo đúng kích thước (" + view.EnlargeNoteForTest(4) + ")");
+    var big = MainView.BatchAiForTest(blurred, true, false, false, 2);
+    Check(big.Width == 720 && big.Height == 520, "hàng loạt: làm nét rồi phóng to 2 lần");
+
+    // hai mô hình tải thêm: khuôn mặt và rung tay, chạy đúng đường người dùng bấm (gồm cả tải về và kiểm SHA-256)
+    RestoreService.UseDirectory(Path.Combine(Path.GetTempPath(), "snapo-test-models"));
+    var reachable = false;
+    try { var dl = Task.WhenAll(RestoreService.Manager.EnsureAsync(Snapo.Services.ModelCatalog.FaceRestore), RestoreService.Manager.EnsureAsync(Snapo.Services.ModelCatalog.MotionDeblur)); PumpUntil(dl, 420000); reachable = dl.IsCompletedSuccessfully; }
+    catch (Exception ex) { Console.WriteLine("  CẢNH BÁO không tải được mô hình cứu ảnh (bỏ qua): " + ex.GetBaseException().Message); }
+    if (reachable)
+    {
+        var portrait = ImageCodec.Load(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "assets", "face_nasa.jpg"))).Downscale(300);
+        portrait = new PixelImage(portrait.Width, portrait.Height, BoxBlur.Apply(portrait.Rgba, portrait.Width, portrait.Height, 1, 3));
+        PumpUntil(view.LoadImageAsync(portrait, "mat-mo.jpg"), 20000);
+        PumpUntil(view.RestoreFacesForTest(), 120000); Pump(300);
+        Check(view.RestoreStatusForTest.StartsWith("Đã phục hồi 1") && !ReferenceEquals(view.FullForTest, portrait), "phục hồi khuôn mặt bằng mô hình thật: " + view.RestoreStatusForTest);
+        var afterFace = view.FullForTest;
+        PumpUntil(view.RemoveMotionForTest(), 120000); Pump(300);
+        Check(view.RestoreStatusForTest.StartsWith("Đã khử") && !ReferenceEquals(view.FullForTest, afterFace) && view.FullForTest!.Width == portrait.Width, "khử nhòe rung tay bằng mô hình thật, chạy tiếp trên ảnh đã phục hồi mặt");
+        Shot(win, "restore-face");
+        view.ShowPageForTest(AppPage.Batch); Pump(200); Shot(win, "batch-ai");
+    }
     win.Close();
 }
 

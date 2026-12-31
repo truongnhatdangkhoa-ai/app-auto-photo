@@ -2,13 +2,18 @@
 
 Thêm **Cứu ảnh mờ, ảnh tối** (tab AI Studio): bấm “Làm nét và sáng ảnh” là app tự đo rồi làm cả hai.
 
-- **Làm nét bằng AI, chạy trên máy:** mô hình Real-ESRGAN có sẵn trong app (4,9 MB), không cần tải, không cần mạng, ảnh không bị gửi đi. App đo độ nhòe của ảnh rồi dựng lại cạnh nét, đồng thời làm sạch nhiễu hạt và vết nén. Có tiến độ, nút Dừng, và thanh “Mức làm nét” kéo được sau khi chạy xong mà không phải chạy lại.
+- **Làm nét bằng AI, chạy trên máy:** mô hình Real-ESRGAN có sẵn trong app (4,9 MB), không cần tải, không cần mạng, ảnh không bị gửi đi. App đo độ nhòe của ảnh rồi dựng lại cạnh nét, đồng thời làm sạch nhiễu hạt và vết nén. Có tiến độ, nút Dừng, và thanh “Mức AI” kéo được sau khi chạy xong mà không phải chạy lại.
 - **Làm sáng ảnh tối:** nâng riêng vùng tối, giữ vùng đã sáng không cháy, khử nhiễu mạnh hơn ở chỗ được nâng nhiều. Là một thanh kéo bình thường nên hoàn tác được, lưu trong dự án và dùng được cho hàng loạt.
+- **Phục hồi khuôn mặt:** làm rõ mắt, mũi, miệng của mặt nhỏ, mờ hoặc trong ảnh cũ (RestoreFormer++, tải một lần 281 MB). Mặt vốn đã lớn và rõ thì app để nguyên.
+- **Khử nhòe rung tay:** gỡ vệt nhòe do rung tay hoặc vật chuyển động (NAFNet, tải một lần 67 MB).
+- **Phóng to 2 hoặc 4 lần bằng AI:** chọn ở tab Xuất ảnh, mục Kích thước. Ảnh lớn được giới hạn để không hết bộ nhớ, app báo trước kích thước thật.
+- **Cứu cả thư mục:** trang Hàng loạt có thêm ô Làm nét ảnh mờ, Phục hồi khuôn mặt, Khử nhòe rung tay; phóng to cũng dùng được.
 - Bản này đã gồm chế độ Tự động mới của 2.4.0.
 
 ### Giới hạn
-- Ảnh rung tay nặng, mặt quá nhỏ hoặc quá nhòe thì không thể rõ lại hoàn toàn.
-- Làm nét AI chỉ cho ảnh đang mở, chưa dùng cho hàng loạt.
+- Mặt quá mờ thì AI phải đoán chi tiết, có thể không giống người thật hoàn toàn. Đừng dùng cho ảnh giấy tờ.
+- Rung tay quá nặng (vệt nhòe rất dài) chỉ đỡ một phần.
+- Phục hồi khuôn mặt cần khoảng 1,5 đến 2 GB RAM trống nên điện thoại yếu có thể không chạy được.
 - Chưa thử trên máy Windows và điện thoại thật; điện thoại sẽ chạy lâu hơn máy tính.
 
 ## Snapo Photo 2.4.0

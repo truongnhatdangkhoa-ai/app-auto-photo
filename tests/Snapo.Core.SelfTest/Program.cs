@@ -788,6 +788,43 @@ static class SelfTests
             }
             Check(MaxDiff(Restore.Blend(crisp, blur1, 0), crisp) == 0 && ReferenceEquals(Restore.Blend(crisp, blur1, 1), blur1), "mức làm nét 0% là ảnh gốc, 100% là bản AI");
 
+            // phóng to
+            Check(Restore.EnlargedSize(500, 380, 2, 1e9) == (1000, 760) && Restore.EnlargedSize(4000, 3000, 4, 48e6) == (8000, 6000)
+                && Restore.EnlargedSize(9000, 8000, 2, 48e6) == (9000, 8000), "cỡ phóng to: đúng số lần, có giới hạn, không bao giờ nhỏ hơn gốc");
+            var slope = new PixelImage(300, 280);   // dốc đều, không cạnh: lệch vị trí nửa điểm là thấy ngay
+            for (int y = 0; y < 280; y++) for (int x = 0; x < 300; x++) { int i = (y * 300 + x) * 4; slope.Rgba[i] = (byte)(x * 0.8); slope.Rgba[i + 1] = (byte)(y * 0.8); slope.Rgba[i + 2] = 90; slope.Rgba[i + 3] = 255; }
+            var x2 = Restore.Enlarge(slope, Repeat, 2, 1e9, 1e9);
+            Check(x2.Width == 600 && x2.Height == 560 && MaxDiff(x2.Downscale(300), slope) <= 1 && x2.Rgba[3] == 255, "phóng to 2 lần: thu lại thì khớp ảnh gốc, không lệch vị trí");
+            Check(ReferenceEquals(Restore.Enlarge(crisp, Repeat, 2, 100, 1e9), crisp), "phóng to: ảnh đã quá lớn thì giữ nguyên");
+
+            // khử nhòe rung tay: mạng giả trả lại đúng ô nhận được
+            bool square = true;
+            float[] Echo(float[] rgb, int w, int h) { square &= w == Restore.MotionTile && h == Restore.MotionTile; return rgb; }
+            var still = Restore.RemoveMotion(crisp, Echo, 1e9, out double shrink1);
+            Check(square && shrink1 == 1 && MaxDiff(still, crisp) == 0, "khử rung tay: ô luôn đủ cỡ, ghép lại khớp từng điểm");
+            Restore.RemoveMotion(crisp, Echo, 47_500, out double shrink2);
+            Check(Math.Abs(shrink2 - 2) < 0.01, "khử rung tay: báo đúng số lần đã thu nhỏ");
+
+            // phục hồi khuôn mặt: mặt nghiêng, nhỏ
+            FaceBox Face(double scale, double angle, double cx, double cy)
+            {
+                (double X, double Y)[] std = { (192.98, 239.95), (318.90, 240.19), (256.63, 314.02), (201.26, 371.41), (313.09, 371.15) };
+                var pts = std.Select(q => ((float)((cx + scale * ((q.X - 256) * Math.Cos(angle) - (q.Y - 256) * Math.Sin(angle))) / 500),
+                    (float)((cy + scale * ((q.X - 256) * Math.Sin(angle) + (q.Y - 256) * Math.Cos(angle))) / 380))).ToArray();
+                float fw = (float)(260 * scale / 500), fh = (float)(330 * scale / 380);
+                return new FaceBox((float)(cx / 500) - fw / 2, (float)(cy / 380) - fh / 2, fw, fh, 0.9f, pts);
+            }
+            var leaning = Face(0.3, 0.4, 260, 190);
+            var pose = FaceRestore.Align(leaning, 500, 380);
+            var mid = pose.Map(256, 256); var undone = pose.Inverse(mid.X, mid.Y);
+            Check(Math.Abs(pose.Scale - 0.3) < 0.002 && Math.Abs(mid.X - 260) < 0.2 && Math.Abs(mid.Y - 190) < 0.2 && Math.Abs(undone.X - 256) < 0.01, "căn khuôn mặt nghiêng về khung chuẩn đúng vị trí, đúng cỡ");
+            var echoFace = FaceRestore.Apply(blur2, new[] { leaning }, t => t);
+            Check(MaxDiff(echoFace, blur2) <= 6, $"dán khuôn mặt lại đúng chỗ (lệch {MaxDiff(echoFace, blur2)})");
+            var white = FaceRestore.Apply(blur2, new[] { leaning }, t => Enumerable.Repeat(1f, t.Length).ToArray());
+            int At(PixelImage p, int x, int y) => p.Rgba[(y * 500 + x) * 4];
+            Check(At(white, 260, 190) == 255 && At(white, 20, 20) == At(blur2, 20, 20) && At(white, 470, 350) == At(blur2, 470, 350), "phục hồi mặt: chỉ đổi trong vùng mặt");
+            Check(FaceRestore.Pick(new[] { Face(2.0, 0, 250, 190) }, 500, 380).Count == 0 && ReferenceEquals(FaceRestore.Apply(blur2, Array.Empty<FaceBox>(), t => t), blur2), "mặt đã lớn và rõ hoặc không có mặt: để nguyên");
+
             double AvgGreen(PixelImage p) { double m = 0; for (int i = 0; i < p.Rgba.Length; i += 4) m += p.Rgba[i + 1]; return m / (p.Rgba.Length / 4); }
             var night = Edges(400, 300, 10, 40); var day = Edges(400, 300, 120, 220);
             double lvNight = LowLight.Suggest(night), lvDay = LowLight.Suggest(day);

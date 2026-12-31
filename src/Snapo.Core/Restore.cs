@@ -1,7 +1,7 @@
 namespace Snapo.Core;
 
 /// <summary>
-/// Phần thuần tính toán của "làm nét ảnh mờ bằng AI": đo độ nhòe, chọn cỡ làm việc, chia ô, ghép kết quả.
+/// Phần thuần tính toán của làm nét, phóng to và khử nhòe rung tay bằng AI: đo độ nhòe, chọn cỡ làm việc, chia ô, ghép kết quả.
 /// Mạng nơ-ron phóng to 4 lần được đưa vào từ ngoài (xem RestoreService trong app).
 /// Ảnh nhòe chứa ít chi tiết hơn số điểm ảnh của nó, nên thu nhỏ đúng bằng độ nhòe rồi cho mạng dựng lại cạnh nét.
 /// </summary>
@@ -10,7 +10,7 @@ public static class Restore
     public const int Scale = 4;
     const int Tile = 224, Pad = 20;
 
-    /// <summary>Mạng nhận ô RGB (3 mặt phẳng, 0..1, w*h) và trả về ô lớn gấp 4 mỗi chiều.</summary>
+    /// <summary>Mạng nhận ô RGB (3 mặt phẳng, 0..1, w*h) và trả về ô cùng kiểu: lớn gấp 4 mỗi chiều (làm nét, phóng to) hoặc cùng cỡ (khử nhòe rung tay).</summary>
     public delegate float[] Upscaler(float[] rgb, int w, int h);
 
     /// <summary>
@@ -78,26 +78,76 @@ public static class Restore
 
     /// <summary>Làm nét, giữ nguyên kích thước ảnh. Chạy theo từng ô nên ít tốn RAM; hủy được giữa các ô.</summary>
     public static PixelImage Run(PixelImage src, Upscaler net, double blur, double maxPixels = 1_500_000, IProgress<double>? progress = null, CancellationToken ct = default)
+        => Upscale(src, net, src.Width, src.Height, blur, maxPixels, progress, ct);
+
+    /// <summary>Kích thước sau khi phóng to: đúng số lần yêu cầu, trừ khi vượt giới hạn điểm ảnh thì phóng ít hơn (không bao giờ nhỏ hơn ảnh gốc).</summary>
+    public static (int Width, int Height) EnlargedSize(int width, int height, double factor, double maxOutput)
+    {
+        double f = Math.Max(1, Math.Min(Math.Clamp(factor, 1, Scale), Math.Sqrt(maxOutput / ((double)width * height))));
+        return ((int)Math.Round(width * f), (int)Math.Round(height * f));
+    }
+
+    /// <summary>Phóng to bằng AI: cạnh vẫn nét thay vì nhòe như nội suy thường.</summary>
+    public static PixelImage Enlarge(PixelImage src, Upscaler net, double factor, double maxOutput, double maxPixels, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(src);
+        var (w, h) = EnlargedSize(src.Width, src.Height, factor, maxOutput);
+        return w <= src.Width ? src : Upscale(src, net, w, h, EstimateBlur(src), maxPixels, progress, ct);
+    }
+
+    static PixelImage Upscale(PixelImage src, Upscaler net, int outW, int outH, double blur, double maxPixels, IProgress<double>? progress, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(src);
         ArgumentNullException.ThrowIfNull(net);
-        int W = src.Width, H = src.Height;
-        double f = WorkFactor(W, H, blur, maxPixels);
-        var small = f > 1.01 ? Shrink(src, Math.Max(8, (int)Math.Round(W / f)), Math.Max(8, (int)Math.Round(H / f))) : src;
-        int w = small.Width, h = small.Height;
-        double sx = (double)w / W, sy = (double)h / H;
+        double f = WorkFactor(src.Width, src.Height, blur, maxPixels);
+        var small = ShrinkBy(src, f);
         // ảnh nét hơn cỡ làm việc (bị thu nhỏ chỉ để chạy nhanh): trả lại chi tiết thật mà bản thu nhỏ đã làm mất
         float keep = (float)Math.Clamp((f / BlurFactor(blur) - 1.0) / 0.6, 0, 1);
+        return Tiles(small, src, outW, outH, net, Scale, Tile, Pad, false, keep, progress, ct);
+    }
+
+    /// <summary>
+    /// Khử nhòe do rung tay / vật chuyển động. Mạng giữ nguyên cỡ và chỉ gỡ được vệt nhòe vừa phải, nên ảnh lớn được thu nhỏ trước;
+    /// phần trả về cỡ gốc do người gọi làm nét tiếp (xem <paramref name="factor"/>).
+    /// </summary>
+    /// <param name="net">Mạng cùng cỡ vào / ra, luôn nhận ô vuông <see cref="MotionTile"/>.</param>
+    /// <param name="factor">Số lần ảnh đã bị thu nhỏ trước khi xử lý (1 = giữ nguyên).</param>
+    public static PixelImage RemoveMotion(PixelImage src, Upscaler net, double maxPixels, out double factor, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(src);
+        ArgumentNullException.ThrowIfNull(net);
+        factor = Math.Max(1, Math.Sqrt((double)src.Width * src.Height / maxPixels));
+        var small = ShrinkBy(src, factor);
+        return Tiles(small, src, src.Width, src.Height, net, 1, MotionTile - 2 * MotionPad, MotionPad, true, 0, progress, ct);
+    }
+
+    /// <summary>Cỡ ô của mạng khử nhòe rung tay (mạng không chạy được với ô nhỏ hơn 384).</summary>
+    public const int MotionTile = 448;
+    const int MotionPad = 48;
+
+    static PixelImage ShrinkBy(PixelImage src, double f) =>
+        f > 1.01 ? Shrink(src, Math.Max(8, (int)Math.Round(src.Width / f)), Math.Max(8, (int)Math.Round(src.Height / f))) : src;
+
+    /// <summary>Đưa từng ô của ảnh làm việc qua mạng rồi lấy mẫu thẳng vào ảnh đích cỡ W x H.</summary>
+    /// <param name="fixedTile">Ô cuối hàng / cột vẫn đưa vào đủ cỡ (phần thừa lặp điểm ở mép).</param>
+    /// <param name="keep">Mức trả lại chi tiết của ảnh gốc mà bản thu nhỏ đã mất.</param>
+    static PixelImage Tiles(PixelImage small, PixelImage src, int W, int H, Upscaler net, int scale, int tile, int pad, bool fixedTile, float keep,
+        IProgress<double>? progress, CancellationToken ct)
+    {
+        int w = small.Width, h = small.Height;
+        double sx = (double)w / W, sy = (double)h / H, gx = (double)src.Width / W, gy = (double)src.Height / H;
+        bool sameSize = src.Width == W && src.Height == H;
         var dst = new PixelImage(W, H);
         byte[] sp = small.Rgba, s = src.Rgba, d = dst.Rgba;
-        int tilesX = (w + Tile - 1) / Tile, tilesY = (h + Tile - 1) / Tile, done = 0;
+        int tilesX = (w + tile - 1) / tile, tilesY = (h + tile - 1) / tile, done = 0;
         for (int ty = 0; ty < tilesY; ty++)
             for (int tx = 0; tx < tilesX; tx++)
             {
                 ct.ThrowIfCancellationRequested();
-                int cx0 = tx * Tile, cy0 = ty * Tile, cx1 = Math.Min(w, cx0 + Tile), cy1 = Math.Min(h, cy0 + Tile);
+                int cx0 = tx * tile, cy0 = ty * tile, cx1 = Math.Min(w, cx0 + tile), cy1 = Math.Min(h, cy0 + tile);
                 // luôn đủ viền đệm bằng cách lặp điểm ở mép, để mép ảnh không bị khác màu
-                int ox = cx0 - Pad, oy = cy0 - Pad, iw = cx1 - cx0 + 2 * Pad, ih = cy1 - cy0 + 2 * Pad, n = iw * ih;
+                int ox = cx0 - pad, oy = cy0 - pad;
+                int iw = (fixedTile ? tile : cx1 - cx0) + 2 * pad, ih = (fixedTile ? tile : cy1 - cy0) + 2 * pad, n = iw * ih;
                 var inp = new float[3 * n];
                 for (int y = 0; y < ih; y++)
                     for (int x = 0; x < iw; x++)
@@ -106,12 +156,12 @@ public static class Restore
                         inp[p] = sp[q] / 255f; inp[n + p] = sp[q + 1] / 255f; inp[2 * n + p] = sp[q + 2] / 255f;
                     }
                 var o = net(inp, iw, ih);
-                int ow = iw * Scale, oh = ih * Scale, on = ow * oh;
-                if (o.Length != 3 * on) throw new InvalidOperationException("Mô hình làm nét trả về kết quả không đúng cỡ.");
+                int ow = iw * scale, oh = ih * scale, on = ow * oh;
+                if (o.Length != 3 * on) throw new InvalidOperationException("Mô hình AI trả về kết quả không đúng cỡ.");
 
                 int X0 = First(cx0, sx), X1 = tx == tilesX - 1 ? W : First(cx1, sx), Y0 = First(cy0, sy), Y1 = ty == tilesY - 1 ? H : First(cy1, sy);
-                double stepX = sx * Scale, stepY = sy * Scale;
-                int nx = Math.Max(1, (int)Math.Ceiling(stepX)), ny = Math.Max(1, (int)Math.Ceiling(stepY));
+                double stepX = sx * scale, stepY = sy * scale;
+                int nx = Math.Max(1, (int)Math.Ceiling(stepX - 1e-9)), ny = Math.Max(1, (int)Math.Ceiling(stepY - 1e-9));
                 Parallel.For(Y0, Y1, Y =>
                 {
                     Span<float> acc = stackalloc float[3];
@@ -120,11 +170,11 @@ public static class Restore
                         acc.Clear();
                         for (int j = 0; j < ny; j++)
                         {
-                            double v = (Y + (j + 0.5) / ny) * stepY - oy * Scale - 0.5;
+                            double v = (Y + (j + 0.5) / ny) * stepY - oy * scale - 0.5;
                             int v0 = Math.Clamp((int)v, 0, oh - 2); float fv = (float)Math.Clamp(v - v0, 0, 1);
                             for (int i = 0; i < nx; i++)
                             {
-                                double u = (X + (i + 0.5) / nx) * stepX - ox * Scale - 0.5;
+                                double u = (X + (i + 0.5) / nx) * stepX - ox * scale - 0.5;
                                 int u0 = Math.Clamp((int)u, 0, ow - 2); float fu = (float)Math.Clamp(u - u0, 0, 1);
                                 int p = v0 * ow + u0;
                                 float w00 = (1 - fu) * (1 - fv), w01 = fu * (1 - fv), w10 = (1 - fu) * fv, w11 = fu * fv;
@@ -132,13 +182,15 @@ public static class Restore
                             }
                         }
                         int di = (Y * W + X) * 4;
+                        double srcX = (X + 0.5) * gx - 0.5, srcY = (Y + 0.5) * gy - 0.5;
                         for (int c = 0; c < 3; c++)
                         {
                             float val = acc[c] / (nx * ny) * 255f;
-                            if (keep > 0) val += keep * (s[di + c] - Bilinear(sp, w, h, (X + 0.5) * sx - 0.5, (Y + 0.5) * sy - 0.5, c));
+                            if (keep > 0)
+                                val += keep * ((sameSize ? s[di + c] : Bilinear(s, src.Width, src.Height, srcX, srcY, c)) - Bilinear(sp, w, h, (X + 0.5) * sx - 0.5, (Y + 0.5) * sy - 0.5, c));
                             d[di + c] = (byte)Math.Clamp(val + 0.5f, 0f, 255f);
                         }
-                        d[di + 3] = s[di + 3];
+                        d[di + 3] = sameSize ? s[di + 3] : (byte)(Bilinear(s, src.Width, src.Height, srcX, srcY, 3) + 0.5f);
                     }
                 });
                 progress?.Report((double)++done / (tilesX * tilesY));
