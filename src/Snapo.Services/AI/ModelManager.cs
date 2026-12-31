@@ -21,7 +21,17 @@ public static class ModelCatalog
         "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net_human_seg.onnx",
         175997641, "01eb6a29a5c4d8edb30b56adad9bb3a2a0535338e480724a213e0acfd2d1c73c", "Apache-2.0");
 
-    public static IReadOnlyList<ModelInfo> All { get; } = new[] { Silueta, HumanSeg };
+    public static readonly ModelInfo FaceRestore = new(
+        "restoreformer_plus_plus", "Phục hồi khuôn mặt (RestoreFormer++)", "Làm rõ mắt, mũi, miệng của mặt nhỏ, mờ hoặc trong ảnh cũ", "1",
+        "https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/restoreformer_plus_plus.onnx",
+        294264232, "164818b70d1745da4108a45c9263b05452236d14ac0ffab2202af0ac4a438195", "Apache-2.0");
+
+    public static readonly ModelInfo MotionDeblur = new(
+        "nafnet_gopro_width32", "Khử nhòe rung tay (NAFNet)", "Gỡ vệt nhòe do rung tay hoặc vật chuyển động", "1",
+        "https://storage.googleapis.com/ailia-models/nafnet/NAFNet-GoPro-width32.onnx",
+        69732591, "32a602cf7e553a79be57059ccbbdd500345a4b90df305a55724be9d22f6dd115", "MIT");
+
+    public static IReadOnlyList<ModelInfo> All { get; } = new[] { Silueta, HumanSeg, FaceRestore, MotionDeblur };
 }
 
 /// <summary>

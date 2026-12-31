@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Snapo.Core;
 using Snapo.Imaging;
+using Snapo.Services;
 
 namespace Snapo.App;
 
@@ -111,7 +112,7 @@ public partial class MainView : UserControl
         HookSlider(WmSizeSlider, WmSizeValue, "%", HasWatermark);
         HookSlider(WmOpacitySlider, WmOpacityValue, "%", HasWatermark);
         HookSlider(BrushSizeSlider, BrushSizeValue, "", false);
-        AutoEnhanceCheck.IsCheckedChanged += (_, _) => ScheduleRender();
+        AutoEnhanceCheck.IsCheckedChanged += (_, _) => { ScheduleRender(); StartThumbnails(); };
         StraightenCheck.IsCheckedChanged += (_, _) => ScheduleRender();
         SmartCropCheck.IsCheckedChanged += (_, _) => ScheduleRender();
         CropCombo.SelectionChanged += (_, _) => ScheduleRender();
@@ -202,6 +203,7 @@ public partial class MainView : UserControl
         PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) { ApplyLayout(Bounds.Width >= 880); if (_wide) BrandBox.IsVisible = Bounds.Width >= 1260; } };
 
         SetupShell();
+        SetupRestore();
         SetupHistory();
         SetupProject();
         _ready = true;
@@ -223,9 +225,11 @@ public partial class MainView : UserControl
         Dehaze = DehazeSlider.Value / 100.0,
         Denoise = DenoiseSlider.Value / 100.0,
         LocalTone = LocalToneSlider.Value / 100.0,
+        LowLight = LowLightSlider.Value / 100.0,
         SkinSmooth = SkinSlider.Value / 100.0,
         AutoEnhance = AutoEnhanceCheck.IsChecked == true,
         AutoStrength = AutoStrengthSlider.Value / 100.0,
+        FaceFinder = FaceService.Find,
         Sharpen = SharpenSlider.Value / 100.0,
         Blemish = BlemishSlider.Value / 100.0,
         Studio = StudioSlider.Value / 100.0,
@@ -374,6 +378,9 @@ public partial class MainView : UserControl
         SetStatus($"{fileName} — {img.Width}×{img.Height}");
         StartThumbnails();
         RegisterNewDoc(fileName);
+        _restoreCts?.Cancel();
+        UpdateRestoreUi();
+        AiRestoreStatus.Text = "";
         await RenderPreviewAsync();
     }
 
@@ -522,12 +529,14 @@ public partial class MainView : UserControl
         int version = ++_thumbVersion;
         var opts = new ProcessOptions { AutoCorrect = AutoCheck.IsChecked == true };
         var looks = _items.Select(i => i.Look).ToArray();
+        // ô "Tự động" phải cho thấy đúng kết quả sẽ nhận được
+        var auto = AutoEnhanceCheck.IsChecked == true ? new AdvancedOptions { AutoEnhance = true, FaceFinder = FaceService.Find } : null;
         _ = Task.Run(() =>
         {
             for (int i = 0; i < looks.Length; i++)
             {
                 if (version != _thumbVersion) return;
-                var px = Pipeline.Run(src, looks[i], opts, null);
+                var px = Pipeline.Run(src, looks[i], opts, looks[i].IsAuto ? auto : null);
                 int index = i;
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -585,8 +594,14 @@ public partial class MainView : UserControl
         {
             BusyBar.IsVisible = true;
             SetStatus("Đang xử lý ảnh gốc độ phân giải đầy đủ...");
-            var bytes = await Task.Run(() => ImageExporter.Export(
-                Pipeline.Run(full, look, opts, adv, tools, strokes.Length > 0 ? BrushMask.Build(strokes, full.Width, full.Height) : null), export, srcFile));
+            int enlarge = EnlargeFactor;
+            var progress = new Progress<double>(p => { if (p < 1) SetStatus($"Đang phóng to {enlarge} lần bằng AI: {(int)(p * 100)}%"); });
+            var bytes = await Task.Run(() =>
+            {
+                var done = Pipeline.Run(full, look, opts, adv, tools, strokes.Length > 0 ? BrushMask.Build(strokes, full.Width, full.Height) : null);
+                if (enlarge > 1) done = RestoreService.Enlarge(done, enlarge, progress, CancellationToken.None);
+                return ImageExporter.Export(done, export, srcFile);
+            });
             await using var stream = await file.OpenWriteAsync();
             try { stream.SetLength(0); } catch { /* một số luồng không hỗ trợ */ }
             await stream.WriteAsync(bytes);
@@ -636,6 +651,7 @@ public partial class MainView : UserControl
         var tools = CurrentTools();
         var export = CurrentExport();
         string ext = export.Format == OutputFormat.Png ? "png" : "jpg";
+        var ai = new BatchAi(BatchSharpCheck.IsChecked == true, BatchFaceCheck.IsChecked == true, BatchMotionCheck.IsChecked == true, AiSharpSlider.Value / 100.0, EnlargeFactor);
 
         BatchPanel.IsVisible = true;
         BatchProgress.Maximum = files.Count;
@@ -652,6 +668,8 @@ public partial class MainView : UserControl
         var started = DateTime.Now;
         try
         {
+            if (ai.Faces) await EnsureBatchModelAsync(ModelCatalog.FaceRestore, token);
+            if (ai.Motion) await EnsureBatchModelAsync(ModelCatalog.MotionDeblur, token);
             for (int i = 0; i < files.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
@@ -666,7 +684,12 @@ public partial class MainView : UserControl
                     {
                         byte[]? srcBytes = null;
                         var img = await Task.Run(() => ImageCodec.Load(rs, out srcBytes), token);
-                        bytes = await Task.Run(() => ImageExporter.Export(Pipeline.Run(img, look, opts, adv, tools, null, token), export, srcBytes), token);
+                        bytes = await Task.Run(() => 
+                        {
+                            var done = Pipeline.Run(ai.Prepare(img, token), look, opts, adv, tools, null, token);
+                            if (ai.Enlarge > 1) done = RestoreService.Enlarge(done, ai.Enlarge, null, token);
+                            return ImageExporter.Export(done, export, srcBytes);
+                        }, token);
                     }
                     string outName = await UniqueNameAsync(outFolder, Path.GetFileNameWithoutExtension(f.Name) + "_snapo", ext);
                     var outFile = await outFolder.CreateFileAsync(outName)
@@ -702,6 +725,8 @@ public partial class MainView : UserControl
         finally
         {
             _busyBatch = false;
+            RestoreService.Release();
+            UpdateRestoreUi();
             BatchReport.Text = report.ToString();
             BatchPanel.IsVisible = false;
             BatchItemBar.IsIndeterminate = false; BatchItemBar.Value = 0;

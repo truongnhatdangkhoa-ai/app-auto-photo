@@ -46,6 +46,6 @@ RAM đỉnh giảm khoảng 35% với ảnh lớn; thời gian không cải thi�
 
 ## Chưa làm / giới hạn trung thực
 - **Bộ nhớ đệm theo bước** (đổi một thanh không phải chạy lại toàn chuỗi): chưa làm. Cần tách chuỗi thành các giai đoạn có khóa tham số và kiểm chứng điểm ảnh giống hệt; rủi ro hồi quy lớn so với lợi ích, nên giữ cho bản sau.
-- **Làm đẹp chân dung bằng AI** (tách vùng da/tóc/mắt) và **Phục hồi ảnh cũ**: chưa có mô hình phù hợp, giấy phép rõ, tải được và đã kiểm chứng. Giao diện ghi rõ “chưa có”, không có nút giả. Các thanh làm mịn da / xóa mụn hiện có là thuật toán cổ điển, không phải AI.
+- **Làm đẹp chân dung bằng AI** (tách vùng da/tóc/mắt): chưa có mô hình phù hợp, giấy phép rõ, tải được và đã kiểm chứng. Giao diện ghi rõ “chưa có”, không có nút giả. Các thanh làm mịn da / xóa mụn hiện có là thuật toán cổ điển, không phải AI.
 - **Xóa vật bằng LaMa:** chưa dùng được vì máy chủ chứa mô hình không truy cập được từ môi trường build; app dùng PatchMatch.
 - Chưa thử trên máy Windows và điện thoại thật; chưa đo hiệu năng trên điện thoại.

@@ -17,6 +17,15 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <!-- YuNet (OpenCV Zoo, MIT): tìm khuôn mặt, 0,2 MB nên đóng gói sẵn, không cần tải -->
+    <EmbeddedResource Include="Models\face_yunet_2023mar.onnx" LogicalName="face_yunet.onnx" />
+    <EmbeddedResource Include="Models\face_yunet_LICENSE.txt" LogicalName="face_yunet_LICENSE.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Real-ESRGAN general x4v3 (BSD-3-Clause): làm nét ảnh mờ, 4,9 MB nên đóng gói sẵn, không cần tải -->
+    <EmbeddedResource Include="Models\realesr_general_x4v3.onnx" LogicalName="realesr_general.onnx" />
+    <EmbeddedResource Include="Models\realesr_LICENSE.txt" LogicalName="realesr_LICENSE.txt" />
   </ItemGroup>
 
   <ItemGroup>

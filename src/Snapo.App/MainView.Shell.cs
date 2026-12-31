@@ -33,7 +33,7 @@ public partial class MainView
     IStorageFolder? _exportFolder;
     string? _lastOpenedUri;
 
-    static readonly int[] ExportSizes = { 0, 4096, 3000, 2048, 1920, 1280 };
+    static readonly int[] ExportSizes = { 0, 4096, 3000, 2048, 1920, 1280, -2, -4 };   // số âm: phóng to bằng AI bấy nhiêu lần
 
     void SetupShell()
     {
@@ -41,6 +41,7 @@ public partial class MainView
         {
             _settingsStore = new SettingsStore(Path.Combine(AppData.Directory, "settings.json"));
             _settings = _settingsStore.Load();
+            if (_settings.ExportMaxSide < 0) _settings.ExportMaxSide = 0;   // phóng to chạy lâu nên chỉ nhớ trong lần mở app này
             _recent = new RecentFiles(Path.Combine(AppData.Directory, "recent"));
         }
         catch { _settings = new AppSettings(); }
@@ -266,7 +267,14 @@ public partial class MainView
     void UpdateExportSizeNote()
     {
         if (_full == null) { ExportSizeNote.Text = "Mở một ảnh để xem kích thước xuất ra."; return; }
-        var o = ImageExporter.OutputSize(_full.Width, _full.Height, _settings.ExportMaxSide);
+        var o = EnlargeFactor > 1
+            ? Restore.EnlargedSize(_full.Width, _full.Height, EnlargeFactor, RestoreService.MaxOutput)
+            : ImageExporter.OutputSize(_full.Width, _full.Height, _settings.ExportMaxSide);
+        if (EnlargeFactor > 1 && o.Width < _full.Width * EnlargeFactor)
+        {
+            ExportSizeNote.Text = $"Gốc {_full.Width}×{_full.Height} → xuất {o.Width}×{o.Height} px (đã giới hạn để không hết bộ nhớ)";
+            return;
+        }
         ExportSizeNote.Text = $"Gốc {_full.Width}×{_full.Height} → xuất {o.Width}×{o.Height} px";
     }
 
@@ -296,11 +304,14 @@ public partial class MainView
         UpdateExportFolderText();
     }
 
+    /// <summary>Số lần phóng to khi xuất (1 = không phóng).</summary>
+    int EnlargeFactor => _settings.ExportMaxSide < 0 ? -_settings.ExportMaxSide : 1;
+
     ExportOptions CurrentExport() => new()
     {
         Format = _settings.ExportFormat == "png" ? OutputFormat.Png : OutputFormat.Jpeg,
         Quality = _settings.ExportQuality,
-        MaxSide = _settings.ExportMaxSide,
+        MaxSide = Math.Max(0, _settings.ExportMaxSide),
         KeepMetadata = _settings.KeepMetadata,
     };
 
@@ -420,7 +431,9 @@ public partial class MainView
             };
             del.Click += (_, _) =>
             {
-                if (info.Id == ModelCatalog.HumanSeg.Id) PersonService.DeleteModel(); else MattingService.DeleteModel();
+                if (info.Id == ModelCatalog.HumanSeg.Id) PersonService.DeleteModel();
+                else if (info.Id == ModelCatalog.Silueta.Id) MattingService.DeleteModel();
+                else { RestoreService.Release(); mgr.Delete(info); }
                 BuildModelCards();
             };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
@@ -442,7 +455,7 @@ public partial class MainView
     {
         BatchLookText.Text = SelectedLook.Name;
         string fmt = _settings.ExportFormat == "png" ? "PNG" : $"JPEG chất lượng {_settings.ExportQuality}";
-        BatchExportText.Text = fmt + (_settings.ExportMaxSide > 0 ? $", cạnh dài tối đa {_settings.ExportMaxSide}px" : ", giữ nguyên kích thước")
+        BatchExportText.Text = fmt + (EnlargeFactor > 1 ? $", phóng to {EnlargeFactor} lần bằng AI" : _settings.ExportMaxSide > 0 ? $", cạnh dài tối đa {_settings.ExportMaxSide}px" : ", giữ nguyên kích thước")
             + (_settings.KeepMetadata ? ", giữ thông tin ảnh gốc" : "");
         BatchRunButton.IsEnabled = _batchFiles.Count > 0 && !_busyBatch;
         BatchSummary.Text = _batchFiles.Count == 0 ? "Chưa chọn ảnh nào." : $"Đã chọn {_batchFiles.Count} ảnh.";
@@ -593,6 +606,8 @@ public partial class MainView
             ClearPeople();
             _hist2 = new UndoHistory<EditSnapshot>(100);
             UpdateHistoryUi();
+            _restoreCts?.Cancel();
+            UpdateRestoreUi();
             SetStatus("Đã đóng ảnh. Bấm “Mở ảnh” để chọn ảnh khác.");
             _srcFile = null;
             RefreshDraftMenu();

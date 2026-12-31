@@ -76,7 +76,7 @@ try
     try { await mgrCancel.EnsureAsync(info, null, cts.Token); } catch (OperationCanceledException) { cancelled = true; }
     Check(cancelled && mgrCancel.GetState(info) == ModelState.NotInstalled && !File.Exists(mgrCancel.PathOf(info) + ".part"), "hủy khi đang tải: dọn file tạm");
 
-    Check(ModelCatalog.All.Count == 2 && ModelCatalog.All.All(m => m.Sha256.Length == 64 && m.Bytes > 1_000_000 && m.Url.StartsWith("https://")), "danh mục mô hình có đủ dung lượng, SHA-256, link https");
+    Check(ModelCatalog.All.Count == 4 && ModelCatalog.All.Select(m => m.Id).Distinct().Count() == 4 && ModelCatalog.All.All(m => m.Sha256.Length == 64 && m.Bytes > 1_000_000 && m.Url.StartsWith("https://")), "danh mục mô hình có đủ dung lượng, SHA-256, link https");
 }
 finally
 {

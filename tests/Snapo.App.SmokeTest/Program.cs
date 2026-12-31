@@ -71,6 +71,19 @@ var stamped = Pipeline.Run(scene, Looks.Auto, null, null, new ToolOptions { Wate
 Check(stamped.Width > 100 && stamped.Height > stamped.Width - 50, "chuỗi xử lý với chữ đóng dấu + khung + cắt");
 Check(ImageCodec.IsSupported("IMG_0001.JPG") && !ImageCodec.IsSupported("note.txt"), "nhận đúng đuôi file ảnh");
 
+// Mô hình khuôn mặt đóng gói trong app, thử trên ảnh thật (chân dung của NASA, phạm vi công cộng)
+{
+    var nasa = ImageCodec.Load(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "assets", "face_nasa.jpg")));
+    var faces = FaceService.Find(nasa);
+    Check(faces is { Count: 1 } && Math.Abs(faces[0].X + faces[0].W / 2 - 0.44) < 0.03 && Math.Abs(faces[0].Y + faces[0].H / 2 - 0.23) < 0.04, $"tìm khuôn mặt: đúng một mặt, đúng chỗ ({faces?.Count})");
+    Check(FaceService.Find(Scene(320, 200)) is { Count: 0 }, "tìm khuôn mặt: ảnh phong cảnh không có mặt nào");
+    var nice = Pipeline.Run(nasa, Looks.Auto, new ProcessOptions(), new AdvancedOptions { AutoEnhance = true, FaceFinder = FaceService.Find });
+    File.WriteAllBytes(Path.Combine(outDir, "auto_face.jpg"), ImageCodec.Encode(nice));
+    // hai mắt vẫn phải tối hơn hẳn da: bộ tự động cũ từng xóa mất mắt
+    double Dark(PixelImage im, (float X, float Y) p) { double m = 255; for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) { int i = (((int)(p.Y * im.Height) + dy) * im.Width + (int)(p.X * im.Width) + dx) * 4; m = Math.Min(m, im.Rgba[i + 1]); } return m; }
+    if (faces is { Count: > 0 }) Check(Dark(nice, faces[0].Points[0]) < 80 && Dark(nice, faces[0].Points[1]) < 80, "tự động làm đẹp mặt vẫn giữ nguyên hai mắt");
+}
+
 // Mô phỏng đúng luồng của xử lý hàng loạt: đọc JPEG -> xử lý -> ghi JPEG, với mọi phong cách + tính năng nâng cao
 var jpegBytes = ImageCodec.Encode(scene, OutputFormat.Jpeg);
 var advanced = new AdvancedOptions { Dehaze = 0.4, Sky = SkyMode.Enhance, Style = StyleTransfer.Learn(scene) };
@@ -305,6 +318,59 @@ catch (Exception ex)
             failures++;
         }
     }
+}
+
+// Cứu ảnh mờ, ảnh tối: bấm nút thật, chạy mô hình thật đóng gói trong app.
+{
+    Console.WriteLine("Cứu ảnh mờ, ảnh tối");
+    var sharpScene = new PixelImage(360, 260);
+    for (int y = 0; y < 260; y++) for (int x = 0; x < 360; x++)
+    {
+        int i = (y * 360 + x) * 4; byte v = (byte)(((x + y / 4) / 29 + y / 31) % 2 == 0 ? 8 : 60);
+        sharpScene.Rgba[i] = v; sharpScene.Rgba[i + 1] = v; sharpScene.Rgba[i + 2] = v; sharpScene.Rgba[i + 3] = 255;
+    }
+    var blurred = new PixelImage(360, 260, BoxBlur.Apply(sharpScene.Rgba, 360, 260, 2, 3));
+    double Steep(PixelImage p) { double s = 0; for (int y = 20; y < 240; y++) for (int x = 20; x < 340; x++) { double g = Math.Abs(p.Rgba[(y * 360 + x + 1) * 4] - p.Rgba[(y * 360 + x) * 4]); s += g * g; } return s; }
+    var view = new MainView();
+    var win = new Window { Width = 1100, Height = 900, Content = view };
+    win.Show();
+    PumpUntil(view.LoadImageAsync(blurred, "mo-toi.jpg"), 20000);
+    view.SetRestoreOpen(); Pump(300);
+    int undoBefore = view.UndoDepthForTest;
+    PumpUntil(view.RescueForTest(), 60000); Pump(1500);
+    var fixedImg = view.FullForTest!;
+    Check(fixedImg.Width == 360 && Steep(fixedImg) > Steep(blurred) * 1.5, $"làm nét AI: cạnh dốc hơn hẳn ({Steep(fixedImg) / Steep(blurred):0.0} lần)");
+    Check(view.LowLightForTest > 30, $"tự đo và làm sáng ảnh tối (mức {view.LowLightForTest:0}%)");
+    Check(view.UndoDepthForTest == undoBefore + 1, "làm nét AI: hoàn tác được");
+    Shot(win, "restore");
+    PumpUntil(view.SharpenAiForTest(), 60000);
+    Check(ReferenceEquals(view.FullForTest, fixedImg), "bấm làm nét lần nữa: không chồng lên bản đã nét");
+    view.SetAiSharpForTest(0); Pump(800);
+    Check(view.FullForTest!.Rgba.AsSpan().SequenceEqual(blurred.Rgba), "kéo mức làm nét về 0%: trả lại đúng ảnh cũ");
+    view.SetAiSharpForTest(90);
+    Check(view.EnlargeNoteForTest(4).Contains("1440×1040"), "phóng to khi lưu: báo đúng kích thước (" + view.EnlargeNoteForTest(4) + ")");
+    var big = MainView.BatchAiForTest(blurred, true, false, false, 2);
+    Check(big.Width == 720 && big.Height == 520, "hàng loạt: làm nét rồi phóng to 2 lần");
+
+    // hai mô hình tải thêm: khuôn mặt và rung tay, chạy đúng đường người dùng bấm (gồm cả tải về và kiểm SHA-256)
+    RestoreService.UseDirectory(Path.Combine(Path.GetTempPath(), "snapo-test-models"));
+    var reachable = false;
+    try { var dl = Task.WhenAll(RestoreService.Manager.EnsureAsync(Snapo.Services.ModelCatalog.FaceRestore), RestoreService.Manager.EnsureAsync(Snapo.Services.ModelCatalog.MotionDeblur)); PumpUntil(dl, 420000); reachable = dl.IsCompletedSuccessfully; }
+    catch (Exception ex) { Console.WriteLine("  CẢNH BÁO không tải được mô hình cứu ảnh (bỏ qua): " + ex.GetBaseException().Message); }
+    if (reachable)
+    {
+        var portrait = ImageCodec.Load(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "assets", "face_nasa.jpg"))).Downscale(300);
+        portrait = new PixelImage(portrait.Width, portrait.Height, BoxBlur.Apply(portrait.Rgba, portrait.Width, portrait.Height, 1, 3));
+        PumpUntil(view.LoadImageAsync(portrait, "mat-mo.jpg"), 20000);
+        PumpUntil(view.RestoreFacesForTest(), 120000); Pump(300);
+        Check(view.RestoreStatusForTest.StartsWith("Đã phục hồi 1") && !ReferenceEquals(view.FullForTest, portrait), "phục hồi khuôn mặt bằng mô hình thật: " + view.RestoreStatusForTest);
+        var afterFace = view.FullForTest;
+        PumpUntil(view.RemoveMotionForTest(), 120000); Pump(300);
+        Check(view.RestoreStatusForTest.StartsWith("Đã khử") && !ReferenceEquals(view.FullForTest, afterFace) && view.FullForTest!.Width == portrait.Width, "khử nhòe rung tay bằng mô hình thật, chạy tiếp trên ảnh đã phục hồi mặt");
+        Shot(win, "restore-face");
+        view.ShowPageForTest(AppPage.Batch); Pump(200); Shot(win, "batch-ai");
+    }
+    win.Close();
 }
 
 // Mô hình nhận diện người thật (u2net_human_seg): chỉ kiểm tra chạy được và trả mặt nạ đúng cỡ.
