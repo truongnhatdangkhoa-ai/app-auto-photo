@@ -74,12 +74,12 @@ public static class HairTidy
         // ---- sợi bay trên nền
         // sát tóc nhận cả lọn nhỏ, ra xa chỉ nhận sợi mảnh để không xóa nhầm cọng cỏ, cành cây
         float[] near = Thin(lum, w, h, R(0.022f)), thin = Thin(lum, w, h, R(0.011f));
-        float reach = u * 0.4f;
+        float reach = u * 0.6f;   // đủ xa để sợi dài không bị cắt nửa chừng
         // nền có hoa văn đến đâu thì đo ở vòng ngoài tầm tóc, rồi suy vào trong: mỗi phía của đầu có ngưỡng riêng
         var busy = new float[n * 3]; var ring = new float[n]; var all = new List<float>();
         for (int i = 0; i < n; i++)
         {
-            if (far[i] <= reach || far[i] > reach * 2.2f || farPerson[i] <= u * 0.05f) continue;
+            if (far[i] <= reach || far[i] > reach * 1.8f || farPerson[i] <= u * 0.05f) continue;
             ring[i] = 1; busy[i * 3] = near[i]; all.Add(busy[i * 3]);
         }
         if (all.Count < 100) return false;
@@ -93,7 +93,7 @@ public static class HairTidy
         for (int i = 0; i < n; i++)
         {
             if (solid[i] > 0 || far[i] > reach || farPerson[i] < 2.5f || airy[i] < 0.3f) continue;
-            float limit = Math.Max(floor, rough[i] * 2.6f) * (0.75f + 0.5f * far[i] / reach) * (1f - 0.4f * p[Hair][i]);
+            float limit = Math.Max(floor, rough[i] * 2.6f) * (0.75f + 0.75f * far[i] / reach) * (1f - 0.4f * p[Hair][i]);
             cand[i] = (far[i] < u * 0.06f ? near : thin)[i] > limit;
         }
         var strands = Threads(cand, far, w, h, u * 0.10f, u * 0.04f);
