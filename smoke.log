@@ -1,0 +1,80 @@
+Đọc / ghi ảnh (SkiaSharp)
+  OK   Jpeg: ghi rồi đọc lại đúng kích thước
+  OK   Jpeg: màu sau khi đọc lại khớp (lệch 1.27)
+  OK   Png: ghi rồi đọc lại đúng kích thước
+  OK   Png: màu sau khi đọc lại khớp (lệch 0.00)
+  OK   vẽ chữ đóng dấu có dấu tiếng Việt (1116x200, 26228 điểm đặc)
+  OK   chuỗi xử lý với chữ đóng dấu + khung + cắt
+  OK   nhận đúng đuôi file ảnh
+  OK   tìm khuôn mặt: đúng một mặt, đúng chỗ (1)
+  OK   tìm khuôn mặt: ảnh phong cảnh không có mặt nào
+  OK   tự động làm đẹp mặt vẫn giữ nguyên hai mắt
+  OK   luồng hàng loạt (đọc → xử lý → ghi) chạy với cả 10 phong cách
+Giao diện (không màn hình)
+  OK   chụp màn hình 01-desktop-trong
+  OK   chụp màn hình 02-desktop-dien-anh
+  OK   chụp màn hình 03-desktop-nang-cao
+  OK   chụp màn hình 07-desktop-mau-sac
+  OK   chụp màn hình 05-desktop-cong-cu
+  OK   chụp màn hình 09-desktop-doi-nen
+  OK   mở bảng Xóa người / vật thì tự chuyển sang tab AI Studio
+  OK   chụp màn hình 08-desktop-phong-to
+  OK   chụp màn hình 06-desktop-xoa-vat-nho
+  OK   chụp màn hình 10-desktop-chon-nguoi
+  OK   xóa người: đã xóa và lưu được bước hoàn tác
+  OK   chụp màn hình 11-desktop-da-xoa-nguoi
+  OK   chỉnh thông số thì ghi thêm một bước lịch sử
+  OK   phơi sáng đang là 30
+  OK   Hoàn tác đưa phơi sáng về giá trị trước
+  OK   Làm lại đưa phơi sáng về 30
+  OK   dự án: tạo được file nhỏ gọn (1315 byte)
+  OK   đặt lại tất cả đưa phơi sáng về 0
+  OK   mở lại dự án khôi phục thông số và nét cọ
+  OK   tự lưu bản nháp theo ảnh gốc
+  OK   khôi phục bản nháp đưa thông số về như cũ
+  OK   chụp màn hình 12-desktop-truoc-sau
+  OK   cài đặt xuất ảnh mặc định: JPEG 93
+  OK   chụp màn hình 13-desktop-xuat-anh
+  OK   chụp màn hình 14-desktop-hieu-ung
+  OK   đang có 1 ảnh mở
+  OK   mở thêm ảnh thứ hai thì có 2 ảnh trong dải ảnh
+  OK   chụp màn hình 15-desktop-nhieu-anh
+  OK   đóng một ảnh thì còn 1
+  OK   chuyển sang trang Home
+  OK   chụp màn hình 16-desktop-trang-home
+  OK   chuyển sang trang Ai
+  OK   chụp màn hình 17-desktop-trang-ai
+  OK   chuyển sang trang Batch
+  OK   chụp màn hình 18-desktop-trang-batch
+  OK   chuyển sang trang Library
+  OK   chụp màn hình 19-desktop-trang-library
+  OK   chuyển sang trang Settings
+  OK   chụp màn hình 20-desktop-trang-settings
+  OK   chụp màn hình 04-dien-thoai
+  OK   chụp màn hình 30-dien-thoai-trang-chu
+  OK   chụp màn hình 31-dien-thoai-xuat-anh
+  OK   mô hình tách nền thật: giữa là chủ thể, góc là nền
+  OK   mô hình tách nền thật: ghép nền trắng
+Cứu ảnh mờ, ảnh tối
+  OK   làm nét AI: cạnh dốc hơn hẳn (6.0 lần)
+  OK   tự đo và làm sáng ảnh tối (mức 67%)
+  OK   làm nét AI: hoàn tác được
+  OK   chụp màn hình restore
+  OK   bấm làm nét lần nữa: không chồng lên bản đã nét
+  OK   kéo mức làm nét về 0%: trả lại đúng ảnh cũ
+  OK   phóng to khi lưu: báo đúng kích thước (Gốc 360×260 → xuất 1440×1040 px)
+  OK   hàng loạt: làm nét rồi phóng to 2 lần
+[0;93m2026-12-31 15:55:05.0430082 [W:onnxruntime:CSharpOnnxRuntime, upsamplebase.h:178 onnxruntime::UpsampleBase::UpsampleBase] `tf_half_pixel_for_nn` is deprecated since opset 13, yet this opset 13 model uses the deprecated attribute[m
+[0;93m2026-12-31 15:55:05.0434437 [W:onnxruntime:CSharpOnnxRuntime, upsamplebase.h:178 onnxruntime::UpsampleBase::UpsampleBase] `tf_half_pixel_for_nn` is deprecated since opset 13, yet this opset 13 model uses the deprecated attribute[m
+[0;93m2026-12-31 15:55:05.0436998 [W:onnxruntime:CSharpOnnxRuntime, upsamplebase.h:178 onnxruntime::UpsampleBase::UpsampleBase] `tf_half_pixel_for_nn` is deprecated since opset 13, yet this opset 13 model uses the deprecated attribute[m
+  OK   làm gọn tóc bằng mô hình thật: sợi bay biến mất (lệch 120 còn 1)
+  OK   làm gọn tóc: giữa mặt giữ nguyên từng điểm
+  OK   chụp màn hình hair
+  OK   làm gọn tóc: ảnh không có người thì để nguyên và nói rõ
+  OK   phục hồi khuôn mặt bằng mô hình thật: Đã phục hồi 1 khuôn mặt. Kéo “Mức AI” để tăng giảm, về 0% là bỏ hẳn.
+  OK   khử nhòe rung tay bằng mô hình thật, chạy tiếp trên ảnh đã phục hồi mặt
+  OK   chụp màn hình restore-face
+  OK   chụp màn hình batch-ai
+  OK   mô hình nhận diện người thật: chạy được, mặt nạ đúng cỡ ảnh
+
+Tất cả đạt

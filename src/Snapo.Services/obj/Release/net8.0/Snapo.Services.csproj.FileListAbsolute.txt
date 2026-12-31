@@ -1,0 +1,16 @@
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\bin\Release\net8.0\Snapo.Services.deps.json
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\bin\Release\net8.0\Snapo.Services.dll
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\bin\Release\net8.0\Snapo.Services.pdb
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\bin\Release\net8.0\Snapo.Core.dll
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\bin\Release\net8.0\Snapo.Core.pdb
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Services.csproj.AssemblyReference.cache
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Services.GeneratedMSBuildEditorConfig.editorconfig
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Services.AssemblyInfoInputs.cache
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Services.AssemblyInfo.cs
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Services.csproj.CoreCompileInputs.cache
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Services.sourcelink.json
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Se.1D0617BF.Up2Date
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Services.dll
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\refint\Snapo.Services.dll
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\Snapo.Services.pdb
+D:\a\app-auto-photo\app-auto-photo\src\Snapo.Services\obj\Release\net8.0\ref\Snapo.Services.dll
