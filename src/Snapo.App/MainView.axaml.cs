@@ -202,6 +202,7 @@ public partial class MainView : UserControl
         PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) { ApplyLayout(Bounds.Width >= 880); if (_wide) BrandBox.IsVisible = Bounds.Width >= 1260; } };
 
         SetupShell();
+        SetupRestore();
         SetupHistory();
         SetupProject();
         _ready = true;
@@ -223,6 +224,7 @@ public partial class MainView : UserControl
         Dehaze = DehazeSlider.Value / 100.0,
         Denoise = DenoiseSlider.Value / 100.0,
         LocalTone = LocalToneSlider.Value / 100.0,
+        LowLight = LowLightSlider.Value / 100.0,
         SkinSmooth = SkinSlider.Value / 100.0,
         AutoEnhance = AutoEnhanceCheck.IsChecked == true,
         AutoStrength = AutoStrengthSlider.Value / 100.0,
@@ -374,6 +376,9 @@ public partial class MainView : UserControl
         SetStatus($"{fileName} — {img.Width}×{img.Height}");
         StartThumbnails();
         RegisterNewDoc(fileName);
+        _restoreCts?.Cancel();
+        UpdateRestoreUi();
+        AiRestoreStatus.Text = "";
         await RenderPreviewAsync();
     }
 

@@ -593,6 +593,8 @@ public partial class MainView
             ClearPeople();
             _hist2 = new UndoHistory<EditSnapshot>(100);
             UpdateHistoryUi();
+            _restoreCts?.Cancel();
+            UpdateRestoreUi();
             SetStatus("Đã đóng ảnh. Bấm “Mở ảnh” để chọn ảnh khác.");
             _srcFile = null;
             RefreshDraftMenu();

@@ -20,6 +20,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Real-ESRGAN general x4v3 (BSD-3-Clause): làm nét ảnh mờ, 4,9 MB nên đóng gói sẵn, không cần tải -->
+    <EmbeddedResource Include="Models\realesr_general_x4v3.onnx" LogicalName="realesr_general.onnx" />
+    <EmbeddedResource Include="Models\realesr_LICENSE.txt" LogicalName="realesr_LICENSE.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Snapo.Core\Snapo.Core.csproj" />
     <ProjectReference Include="..\Snapo.Imaging\Snapo.Imaging.csproj" />
     <ProjectReference Include="..\Snapo.Services\Snapo.Services.csproj" />

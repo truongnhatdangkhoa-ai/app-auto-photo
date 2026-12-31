@@ -19,7 +19,7 @@ public partial class MainView
         ["AutoCheck"] = "Tự cân bằng", ["ExposureSlider"] = "Phơi sáng", ["ContrastSlider"] = "Tương phản", ["HighlightsSlider"] = "Vùng sáng",
         ["ShadowsSlider"] = "Vùng tối", ["TempSlider"] = "Nhiệt độ màu", ["TintSlider"] = "Sắc xanh / hồng", ["SatSlider"] = "Bão hòa",
         ["VibranceSlider"] = "Màu sinh động", ["ClaritySlider"] = "Độ rõ", ["DenoiseSlider"] = "Giảm nhiễu", ["SharpenSlider"] = "Tăng độ nét",
-        ["DehazeSlider"] = "Khử sương mù", ["LocalToneSlider"] = "HDR", ["SkinSlider"] = "Làm mịn da", ["BlemishSlider"] = "Xóa mụn",
+        ["DehazeSlider"] = "Khử sương mù", ["LocalToneSlider"] = "HDR", ["LowLightSlider"] = "Làm sáng ảnh tối", ["SkinSlider"] = "Làm mịn da", ["BlemishSlider"] = "Xóa mụn",
         ["StudioSlider"] = "Ánh sáng studio", ["StyleStrengthSlider"] = "Mức theo ảnh mẫu", ["SkyCombo"] = "Bầu trời", ["SkyPresetCombo"] = "Kiểu trời",
         ["CropCombo"] = "Cắt ảnh", ["FrameCombo"] = "Khung ảnh", ["StraightenCheck"] = "Căn thẳng", ["SmartCropCheck"] = "Cắt thông minh",
         ["WatermarkText"] = "Chữ đóng dấu", ["WatermarkPosCombo"] = "Vị trí dấu", ["WmSizeSlider"] = "Cỡ dấu", ["WmOpacitySlider"] = "Độ đậm dấu",

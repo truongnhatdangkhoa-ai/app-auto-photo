@@ -9,6 +9,8 @@ public sealed class AdvancedOptions
     public double Denoise { get; init; }
     /// <summary>HDR nhẹ: cân bằng vùng sáng / tối (0..1).</summary>
     public double LocalTone { get; init; }
+    /// <summary>Cứu ảnh chụp tối: nâng vùng tối, giữ vùng sáng (0..1).</summary>
+    public double LowLight { get; init; }
     /// <summary>Làm mịn da chỉ ở vùng có màu da (0..1).</summary>
     public double SkinSmooth { get; init; }
     /// <summary>Xóa mụn, nốt nhỏ trên da (0..1).</summary>
@@ -32,7 +34,7 @@ public sealed class AdvancedOptions
     public StyleProfile? Style { get; init; }
     public double StyleStrength { get; init; } = 0.7;
 
-    public bool IsEmpty => Dehaze <= 0 && Denoise <= 0 && LocalTone <= 0 && SkinSmooth <= 0 && Blemish <= 0 && Sharpen <= 0 && Studio <= 0
+    public bool IsEmpty => LowLight <= 0 && Dehaze <= 0 && Denoise <= 0 && LocalTone <= 0 && SkinSmooth <= 0 && Blemish <= 0 && Sharpen <= 0 && Studio <= 0
                            && (Grade == null || Grade.IsNeutral) && (Background == null || !Background.IsActive) && !AutoEnhance
                            && Sky == SkyMode.None && Style == null;
 }
@@ -92,6 +94,8 @@ public static class Pipeline
         }
 
         double dehaze = advanced?.Dehaze ?? 0, denoise = advanced?.Denoise ?? 0, tone = advanced?.LocalTone ?? 0, skin = advanced?.SkinSmooth ?? 0;
+        // trước bước tự động, để chế độ tự động đọc ảnh đã đủ sáng và không nâng chồng lần nữa
+        if (advanced?.LowLight > 0) img = Next(img, LowLight.Apply(img, advanced.LowLight));
         AutoPlan? plan = null;
         if (advanced?.AutoEnhance == true && advanced.AutoStrength > 0)
         {
