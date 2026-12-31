@@ -77,7 +77,7 @@ public static class Restore
     }
 
     /// <summary>Làm nét, giữ nguyên kích thước ảnh. Chạy theo từng ô nên ít tốn RAM; hủy được giữa các ô.</summary>
-    public static PixelImage Run(PixelImage src, Upscaler net, double blur, double maxPixels = 2_000_000, IProgress<double>? progress = null, CancellationToken ct = default)
+    public static PixelImage Run(PixelImage src, Upscaler net, double blur, double maxPixels = 1_500_000, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(src);
         ArgumentNullException.ThrowIfNull(net);

@@ -44,7 +44,7 @@ if (args.Length > 0 && args[0] == "autopro")
     double k = args.Length > 5 ? double.Parse(args[5], System.Globalization.CultureInfo.InvariantCulture) : 1;
     var plan0 = AutoPro.Plan(src0);
     Console.WriteLine(string.Join("; ", plan0.Notes) + $" | E={plan0.Grade.Exposure:F2} C={plan0.Grade.Contrast:F2} Sh={plan0.Grade.Shadows:F2} Hi={plan0.Grade.Highlights:F2} T={plan0.Grade.Temperature:F2} Ti={plan0.Grade.Tint:F2} V={plan0.Grade.Vibrance:F2}");
-    var o0 = Pipeline.Run(src0, Looks.Auto, new ProcessOptions { Intensity = 0.0 }, new AdvancedOptions { AutoEnhance = true, AutoStrength = k });
+    var o0 = Pipeline.Run(src0, Looks.Auto, new ProcessOptions(), new AdvancedOptions { AutoEnhance = true, AutoStrength = k });
     File.WriteAllBytes(args[4], o0.Rgba);
     return 0;
 }
@@ -496,27 +496,28 @@ static class SelfTests
             double Span(PixelImage im) { var l = new List<double>(); for (int i = 0; i < im.Rgba.Length; i += 8) l.Add(0.299 * im.Rgba[i] + 0.587 * im.Rgba[i + 1] + 0.114 * im.Rgba[i + 2]); l.Sort(); return (l[(int)(l.Count * 0.98)] - l[(int)(l.Count * 0.02)]) / 255; }
             var apAdv = new AdvancedOptions { AutoEnhance = true };
             var noInt = new ProcessOptions { Intensity = 0 };
+            var asUser = new ProcessOptions();   // đúng như người dùng thấy: cường độ 100%, tự cân bằng bật
 
             var apDark = Neutral(0.35, 1, 1, 1);
-            var apDarkOut = Pipeline.Run(apDark, Looks.Auto, noInt, apAdv);
+            var apDarkOut = Pipeline.Run(apDark, Looks.Auto, asUser, apAdv);
             Check(Med(apDarkOut) > Med(apDark) + 0.08, "tự động: ảnh tối được làm sáng", $"{Med(apDark):F2} → {Med(apDarkOut):F2}");
 
             var apCold = Neutral(0.9, 0.88, 0.98, 1.1);
-            var apColdOut = Pipeline.Run(apCold, Looks.Auto, noInt, apAdv);
+            var apColdOut = Pipeline.Run(apCold, Looks.Auto, asUser, apAdv);
             Check(AutoPro.Plan(apCold).Grade.Temperature > 0.15 && Math.Abs(RB(apColdOut)) < Math.Abs(RB(apCold)) * 0.8, "tự động: ảnh ngả xanh được cân lại màu", $"{RB(apCold):F3} → {RB(apColdOut):F3}");
 
             var apFlat = Neutral(1.0, 1, 1, 1, 0.4);
-            var apFlatOut = Pipeline.Run(apFlat, Looks.Auto, noInt, apAdv);
+            var apFlatOut = Pipeline.Run(apFlat, Looks.Auto, asUser, apAdv);
             Check(Span(apFlatOut) > Span(apFlat) + 0.08, "tự động: ảnh phẳng được tăng tương phản", $"{Span(apFlat):F2} → {Span(apFlatOut):F2}");
 
             var apOver = Neutral(1.0, 1, 1, 1);
             var apOver2 = Neutral(1.6, 1, 1, 1);
-            Check(Med(Pipeline.Run(apOver2, Looks.Auto, noInt, apAdv)) < Med(apOver2) - 0.03, "tự động: ảnh dư sáng được giảm bớt", $"{Med(apOver2):F2}");
+            Check(Med(Pipeline.Run(apOver2, Looks.Auto, asUser, apAdv)) < Med(apOver2) - 0.03, "tự động: ảnh dư sáng được giảm bớt", $"{Med(apOver2):F2}");
 
             var apGood = Neutral(1.0, 1, 1, 1);
             var apPlan = AutoPro.Plan(apGood);
             Check(Math.Abs(apPlan.Grade.Exposure) < 0.2 && Math.Abs(apPlan.Grade.Temperature) < 0.1 && apPlan.Grade.Highlights > -0.2, "tự động: ảnh đã đẹp thì chỉ chỉnh nhẹ", $"E={apPlan.Grade.Exposure:F2} T={apPlan.Grade.Temperature:F2}");
-            Check(Pipeline.Run(apDark, Looks.Auto, noInt, new AdvancedOptions { AutoEnhance = true, AutoStrength = 0 }).Rgba.SequenceEqual(Pipeline.Run(apDark, Looks.Auto, noInt, null).Rgba), "tự động: mức 0 thì không chỉnh");
+            Check(Pipeline.Run(apDark, Looks.Auto, asUser, new AdvancedOptions { AutoEnhance = true, AutoStrength = 0 }).Rgba.SequenceEqual(apDark.Rgba), "tự động: mức 0 thì không chỉnh");
             var apHalf = AutoPro.Plan(apDark).Scaled(0.5); var apFull = AutoPro.Plan(apDark);
             Check(Math.Abs(apHalf.Grade.Exposure - apFull.Grade.Exposure * 0.5) < 1e-9, "tự động: kéo thanh mức giảm đúng tỉ lệ");
             // ngược sáng: nửa trên là bầu trời cháy sáng, nửa dưới là vùng tối chứa vật thể
@@ -534,7 +535,7 @@ static class SelfTests
                 var bk_bPlan = AutoPro.Plan(bk_back);
                 Check(bk_bPlan.FillLight > 0.3, "ngược sáng: được nhận ra và bật bù sáng cục bộ", $"fill={bk_bPlan.FillLight:F2}");
                 double bk_Lum(PixelImage im, int y0, int y1) { double t = 0; int c = 0; for (int y = y0; y < y1; y++) for (int x = 0; x < im.Width; x++) { int i = (y * im.Width + x) * 4; t += 0.299 * im.Rgba[i] + 0.587 * im.Rgba[i + 1] + 0.114 * im.Rgba[i + 2]; c++; } return t / c / 255; }
-                var bk_bOut = Pipeline.Run(bk_back, Looks.Auto, new ProcessOptions { Intensity = 0.0 }, new AdvancedOptions { AutoEnhance = true, AutoStrength = 1 });
+                var bk_bOut = Pipeline.Run(bk_back, Looks.Auto, asUser, new AdvancedOptions { AutoEnhance = true, AutoStrength = 1 });
                 double bk_darkIn = bk_Lum(bk_back, (int)(bk_bh * 0.5), bk_bh), bk_darkOut = bk_Lum(bk_bOut, (int)(bk_bh * 0.5), bk_bh);
                 double bk_skyIn = bk_Lum(bk_back, 0, (int)(bk_bh * 0.3)), bk_skyOut = bk_Lum(bk_bOut, 0, (int)(bk_bh * 0.3));
                 Check(bk_darkOut > bk_darkIn * 1.6, "ngược sáng: vùng tối được nâng rõ rệt", $"{bk_darkIn:F3} → {bk_darkOut:F3}");
@@ -545,6 +546,75 @@ static class SelfTests
                 Check(AutoPro.Plan(Landscape(320, 200)).FillLight == 0, "ảnh bình thường không bị bật bù sáng ngược sáng");
             }
             Check(AutoPro.Plan(Landscape(320, 200)).Notes.Count > 0, "tự động: có ghi chú các việc đã làm");
+            Check(Pipeline.Run(apDark, Looks.Auto, noInt, apAdv).Rgba.SequenceEqual(apDark.Rgba), "tự động: cường độ 0% trả về ảnh gốc");
+
+            // vật trắng trên nền cỏ xanh phải giữ màu trắng (lỗi cũ: chó trắng thành hồng)
+            {
+                var lawn = new PixelImage(300, 220); var lr = new Random(4);
+                for (int y = 0; y < 220; y++) for (int x = 0; x < 300; x++)
+                {
+                    int i = (y * 300 + x) * 4, nz = lr.Next(-10, 11); bool white = x > 90 && x < 200 && y > 40 && y < 180;
+                    lawn.Rgba[i] = (byte)(white ? 205 + nz : 45 + nz); lawn.Rgba[i + 1] = (byte)(white ? 206 + nz : 88 + nz); lawn.Rgba[i + 2] = (byte)(white ? 208 + nz : 38 + nz); lawn.Rgba[i + 3] = 255;
+                }
+                (double r, double g, double b) MeanBox(PixelImage im) { double r = 0, g = 0, b = 0; int c = 0; for (int y = 70; y < 150; y++) for (int x = 115; x < 175; x++) { int i = (y * 300 + x) * 4; r += im.Rgba[i]; g += im.Rgba[i + 1]; b += im.Rgba[i + 2]; c++; } return (r / c, g / c, b / c); }
+                foreach (var (name, adv) in new[] { ("tự động", apAdv), ("không bật tự động", (AdvancedOptions?)null) })
+                {
+                    var m = MeanBox(Pipeline.Run(lawn, adv == null ? Looks.Vivid : Looks.Auto, asUser, adv));
+                    Check(Math.Max(m.r, Math.Max(m.g, m.b)) - Math.Min(m.r, Math.Min(m.g, m.b)) < 9, $"vật trắng trên cỏ không bị nhuộm màu ({name})", $"{m.r:F0},{m.g:F0},{m.b:F0}");
+                }
+            }
+
+            // cạnh sáng / tối: phía sáng không có viền trắng, phía tối không có viền đen
+            {
+                var step = new PixelImage(400, 200);
+                for (int y = 0; y < 200; y++) for (int x = 0; x < 400; x++) { int i = (y * 400 + x) * 4; byte v = (byte)(x < 200 ? 60 : 180); step.Rgba[i] = step.Rgba[i + 1] = step.Rgba[i + 2] = v; step.Rgba[i + 3] = 255; }
+                var so = Pipeline.Run(step, Looks.Auto, asUser, apAdv);
+                int At(int x) => so.Rgba[(100 * 400 + x) * 4];
+                Check(Math.Abs(At(203) - At(240)) < 14 && Math.Abs(At(196) - At(160)) < 14, "tự động: không có quầng sáng ở cạnh", $"{At(160)},{At(196)} | {At(203)},{At(240)}");
+            }
+
+            // ảnh xem trước (nhỏ) và ảnh xuất ra (lớn) phải giống nhau
+            {
+                var hiRes = Landscape(1600, 1000);
+                var a1 = Pipeline.Run(hiRes, Looks.Auto, asUser, apAdv).Downscale(400); var a2 = Pipeline.Run(hiRes.Downscale(800), Looks.Auto, asUser, apAdv).Downscale(400);
+                double df = 0; for (int i = 0; i < a1.Rgba.Length; i++) df += Math.Abs(a1.Rgba[i] - a2.Rgba[i]); df /= a1.Rgba.Length;
+                Check(df < 5, "tự động: ảnh xem trước khớp ảnh xuất", $"lệch {df:F2}");
+            }
+
+            // khuôn mặt giả: có mắt, miệng và một vết đỏ sẫm trên má
+            {
+                const int FN = 400; var fi = new PixelImage(FN, FN); var fr = new Random(9);
+                void Px(int x, int y, int r, int g, int b) { int i = (y * FN + x) * 4; fi.Rgba[i] = (byte)r; fi.Rgba[i + 1] = (byte)g; fi.Rgba[i + 2] = (byte)b; fi.Rgba[i + 3] = 255; }
+                bool In(int x, int y, double cx, double cy, double rx, double ry) => (x - cx) * (x - cx) / (rx * rx) + (y - cy) * (y - cy) / (ry * ry) < 1;
+                for (int y = 0; y < FN; y++) for (int x = 0; x < FN; x++)
+                {
+                    int q = fr.Next(-3, 4);
+                    if (!In(x, y, 200, 200, 110, 145)) Px(x, y, 70 + q, 90 + q, 110 + q);
+                    else if (In(x, y, 160, 170, 14, 8) || In(x, y, 240, 170, 14, 8)) Px(x, y, 40, 30, 28);
+                    else if (In(x, y, 200, 275, 32, 9)) Px(x, y, 160, 70, 70);
+                    else if (In(x, y, 140, 225, 5, 5)) Px(x, y, 180, 125, 108);
+                    else Px(x, y, 205 + q, 160 + q, 138 + q);
+                }
+                var fb = new FaceBox(0.225f, 0.1375f, 0.55f, 0.725f, 0.95f, new[] { (0.40f, 0.425f), (0.60f, 0.425f), (0.50f, 0.55f), (0.42f, 0.6875f), (0.58f, 0.6875f) });
+                var fo = FaceRetouch.Apply(fi, new[] { fb }, 0.8);
+                int G(PixelImage im, int x, int y) => im.Rgba[(y * FN + x) * 4 + 1];
+                Check(G(fo, 140, 225) > 140, "làm đẹp da: vết trên má được xóa", $"{G(fi, 140, 225)} → {G(fo, 140, 225)}");
+                Check(Math.Abs(G(fo, 160, 170) - G(fi, 160, 170)) < 4 && Math.Abs(G(fo, 200, 275) - G(fi, 200, 275)) < 4, "làm đẹp da: mắt và miệng giữ nguyên");
+                Check(G(fo, 20, 20) == G(fi, 20, 20), "làm đẹp da: nền ngoài mặt không đổi");
+                Check(ReferenceEquals(FaceRetouch.Apply(fi, null, 0.8), fi), "không có khuôn mặt thì không làm da");
+                var dim = fi.Clone(); for (int i = 0; i < dim.Rgba.Length; i++) if (i % 4 != 3) dim.Rgba[i] = (byte)(dim.Rgba[i] * 0.4);
+                var litFace = Pipeline.Run(dim, Looks.Auto, asUser, new AdvancedOptions { AutoEnhance = true, FaceFinder = _ => new[] { fb } });
+                Check(G(litFace, 200, 215) > G(dim, 200, 215) * 1.6, "tự động: mặt tối được làm sáng rõ", $"{G(dim, 200, 215)} → {G(litFace, 200, 215)}");
+            }
+
+            // đọc kết quả mô hình khuôn mặt: một ô có điểm cao, một ô trùng bị loại
+            {
+                var outp = new Dictionary<string, float[]>();
+                foreach (int st in new[] { 8, 16, 32 }) { int c = 640 / st * (640 / st); outp["cls_" + st] = new float[c]; outp["obj_" + st] = new float[c]; outp["bbox_" + st] = new float[c * 4]; outp["kps_" + st] = new float[c * 10]; }
+                foreach (var (cell, sc) in new[] { (10 * 20 + 10, 0.95f), (10 * 20 + 11, 0.85f) }) { outp["cls_32"][cell] = sc; outp["obj_32"][cell] = sc; outp["bbox_32"][cell * 4 + 2] = outp["bbox_32"][cell * 4 + 3] = MathF.Log(4); }
+                var fd = FaceDecoder.Decode(k => outp[k], 640, 320);
+                Check(fd.Count == 1 && Math.Abs(fd[0].X + fd[0].W / 2 - 0.5f) < 1e-3 && Math.Abs(fd[0].H - 128f / 320) < 1e-3, "đọc khuôn mặt từ mô hình: đúng vị trí, bỏ khung trùng", $"{fd.Count}");
+            }
         }
 
 
@@ -671,6 +741,64 @@ static class SelfTests
             var withPlan = Pipeline.Run(cimg, Looks.Auto, null, new AdvancedOptions { AutoEnhance = true }, null, null, default, _ => plans++);
             var noCb = Pipeline.Run(cimg, Looks.Auto, null, new AdvancedOptions { AutoEnhance = true });
             Check(plans == 1 && withPlan.Rgba.AsSpan().SequenceEqual(noCb.Rgba), "tự động: chỉ phân tích một lần, kết quả giống hệt khi không có callback");
+        }
+
+        Console.WriteLine("Cứu ảnh mờ, ảnh tối");
+        {
+            // ô bàn cờ lệch hàng: nhiều cạnh rõ, làm mờ được theo mức biết trước
+            PixelImage Edges(int w, int h, int lo, int hi)
+            {
+                var e = new PixelImage(w, h);
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                {
+                    int i = (y * w + x) * 4; byte v = (byte)(((x + y / 5) / 37 + y / 41) % 2 == 0 ? lo : hi);
+                    e.Rgba[i] = v; e.Rgba[i + 1] = v; e.Rgba[i + 2] = (byte)(v * 3 / 4); e.Rgba[i + 3] = 255;
+                }
+                return e;
+            }
+            var crisp = Edges(500, 380, 60, 190);
+            var blur1 = new PixelImage(500, 380, BoxBlur.Apply(crisp.Rgba, 500, 380, 2, 3));   // sigma khoảng 2,4
+            var blur2 = new PixelImage(500, 380, BoxBlur.Apply(crisp.Rgba, 500, 380, 4, 3)); // sigma khoảng 4,5
+            double b0 = Restore.EstimateBlur(crisp), b1 = Restore.EstimateBlur(blur1), b2 = Restore.EstimateBlur(blur2);
+            Check(b0 < 0.8 && b1 > 1.6 && b1 < 3.2 && b2 > 3.4 && b2 < 5.6, $"đo độ nhòe đúng mức ({b0:0.0} / {b1:0.0} / {b2:0.0})");
+
+            // mạng giả: phóng to 4 lần bằng cách lặp điểm. Ghép ô phải trả lại đúng ảnh, không lệch, không lộ đường nối.
+            int calls = 0;
+            float[] Repeat(float[] rgb, int w, int h)
+            {
+                calls++;
+                var o = new float[rgb.Length * 16];
+                for (int c = 0; c < 3; c++) for (int y = 0; y < h * 4; y++) for (int x = 0; x < w * 4; x++)
+                    o[(c * h * 4 + y) * w * 4 + x] = rgb[(c * h + y / 4) * w + x / 4];
+                return o;
+            }
+            int MaxDiff(PixelImage p, PixelImage q) { int m = 0; for (int i = 0; i < p.Rgba.Length; i++) m = Math.Max(m, Math.Abs(p.Rgba[i] - q.Rgba[i])); return m; }
+            crisp.Rgba[3] = 77;
+            var same = Restore.Run(crisp, Repeat, 0);
+            Check(calls == 6 && same.Rgba[3] == 77 && MaxDiff(same, crisp) <= 1, $"ghép ô: khớp từng điểm với ảnh gốc, giữ độ trong suốt (lệch {MaxDiff(same, crisp)})");
+            var smooth = Restore.Run(blur2, Repeat, b2);
+            Check(smooth.Width == 500 && smooth.Height == 380 && MaxDiff(smooth, blur2) < 40, "ảnh nhòe: xử lý ở cỡ nhỏ rồi trả về đúng kích thước, không lệch vị trí");
+            var capped = Restore.Run(crisp, Repeat, 0, 30_000);
+            Check(MaxDiff(capped, crisp) <= 45, $"ảnh nét nhưng bị giới hạn cỡ: chi tiết thật được trả lại (lệch {MaxDiff(capped, crisp)})");
+            using (var stop = new CancellationTokenSource())
+            {
+                bool stopped = false; stop.Cancel();
+                try { Restore.Run(crisp, Repeat, 0, ct: stop.Token); } catch (OperationCanceledException) { stopped = true; }
+                Check(stopped, "làm nét: dừng được giữa chừng");
+            }
+            Check(MaxDiff(Restore.Blend(crisp, blur1, 0), crisp) == 0 && ReferenceEquals(Restore.Blend(crisp, blur1, 1), blur1), "mức làm nét 0% là ảnh gốc, 100% là bản AI");
+
+            double AvgGreen(PixelImage p) { double m = 0; for (int i = 0; i < p.Rgba.Length; i += 4) m += p.Rgba[i + 1]; return m / (p.Rgba.Length / 4); }
+            var night = Edges(400, 300, 10, 40); var day = Edges(400, 300, 120, 220);
+            double lvNight = LowLight.Suggest(night), lvDay = LowLight.Suggest(day);
+            Check(lvNight >= 0.6 && lvDay < 0.08, $"đo ảnh tối: đêm {lvNight:0.00}, ngày {lvDay:0.00}");
+            var brightened = LowLight.Apply(night, lvNight);
+            Check(AvgGreen(brightened) > AvgGreen(night) * 2, $"ảnh tối sáng lên rõ rệt ({AvgGreen(night):0} thành {AvgGreen(brightened):0})");
+            var dayLit = LowLight.Apply(day, 0.8);
+            bool noBurn = true; for (int i = 0; i < day.Rgba.Length; i += 4) if (dayLit.Rgba[i] > 252 || dayLit.Rgba[i] + 1 < day.Rgba[i]) noBurn = false;
+            Check(noBurn, "vùng đã sáng: không cháy trắng, không bị tối đi");
+            var viaPipe = Pipeline.Run(night, Looks.Auto, new ProcessOptions { Intensity = 0 }, new AdvancedOptions { LowLight = lvNight });
+            Check(viaPipe.Rgba.AsSpan().SequenceEqual(brightened.Rgba) && !new AdvancedOptions { LowLight = 0.3 }.IsEmpty, "làm sáng ảnh tối có trong chuỗi xử lý");
         }
 
         Console.WriteLine("Hiệu năng (ảnh 12 MP)");

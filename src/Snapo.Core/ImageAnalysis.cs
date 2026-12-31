@@ -41,6 +41,14 @@ public sealed record AutoCorrection(double Low, double High, double Gamma, doubl
         return new AutoCorrection(lo, hi, gamma, gr, 1, gb);
     }
 
+    /// <summary>Như FromStats nhưng cân màu theo các điểm sáng gần trắng, để vật trắng giữa nền cỏ không bị nhuộm hồng.</summary>
+    public static AutoCorrection For(PixelImage img, ImageStats s)
+    {
+        var (temp, tint) = AutoPro.WhiteBalance(img.Downscale(320));
+        var (r, g, b) = AutoDevelop.WhiteGains(temp * 0.6, tint * 0.6);
+        return FromStats(s) with { GainR = r, GainG = g, GainB = b };
+    }
+
     /// <summary>Bảng tra 256 giá trị cho từng kênh R, G, B (kết quả 0..1).</summary>
     public float[][] BuildLuts()
     {

@@ -23,10 +23,14 @@ public sealed class AdvancedOptions
     public BackgroundOptions? Background { get; init; }
     /// <summary>Chỉnh màu chuyên nghiệp (phơi sáng, tương phản, nhiệt độ màu...).</summary>
     public GradeOptions? Grade { get; init; }
-    /// <summary>App tự đọc ảnh rồi chọn mức giảm nhiễu / HDR / khử sương / làm mịn da (lấy mức cao hơn giữa tự động và thủ công).</summary>
+    /// <summary>App tự đọc ảnh rồi chỉnh theo từng vùng (AutoPro lập kế hoạch, AutoDevelop thực hiện). Các thanh thủ công cộng thêm sau đó.</summary>
     public bool AutoEnhance { get; init; }
     /// <summary>Mức áp dụng của chế độ tự động chuyên nghiệp (0..1.5, mặc định 1).</summary>
     public double AutoStrength { get; init; } = 1.0;
+    /// <summary>
+    /// Hàm tìm khuôn mặt (mô hình AI ở tầng ứng dụng). Được gọi sau khi căn thẳng / cắt nên vị trí mặt luôn khớp. Null = không tìm được.
+    /// </summary>
+    public Func<PixelImage, IReadOnlyList<FaceBox>?>? FaceFinder { get; init; }
     public SkyMode Sky { get; init; } = SkyMode.None;
     public SkyPreset SkyPreset { get; init; } = SkyPreset.ClearBlue;
     public double SkyStrength { get; init; } = 1.0;
@@ -58,7 +62,7 @@ public sealed class ToolOptions
 }
 
 /// <summary>
-/// Chuỗi xử lý đầy đủ: xóa vật nhỏ → căn thẳng → cắt → khử sương mù → giảm nhiễu → HDR → bầu trời →
+/// Chuỗi xử lý đầy đủ: xóa vật nhỏ → căn thẳng → cắt → tự động (da mặt, ánh sáng theo vùng, nét) → khử sương mù → giảm nhiễu → HDR → bầu trời →
 /// phong cách (+ làm mịn da) → ảnh mẫu → khung → đóng dấu.
 /// </summary>
 public static class Pipeline
@@ -96,17 +100,21 @@ public static class Pipeline
         double dehaze = advanced?.Dehaze ?? 0, denoise = advanced?.Denoise ?? 0, tone = advanced?.LocalTone ?? 0, skin = advanced?.SkinSmooth ?? 0;
         // trước bước tự động, để chế độ tự động đọc ảnh đã đủ sáng và không nâng chồng lần nữa
         if (advanced?.LowLight > 0) img = Next(img, LowLight.Apply(img, advanced.LowLight));
-        AutoPlan? plan = null;
-        if (advanced?.AutoEnhance == true && advanced.AutoStrength > 0)
+        bool auto = advanced?.AutoEnhance == true;
+        if (auto && advanced!.AutoStrength > 0)
         {
-            plan = AutoPro.Plan(img).Scaled(advanced.AutoStrength);
+            // Phong cách "Tự động" chính là bộ chỉnh này nên thanh cường độ tác động thẳng vào nó.
+            double k = advanced.AutoStrength * (look.IsAuto ? Math.Clamp(options?.Intensity ?? 1.0, 0, 1) : 1);
+            var faces = advanced.FaceFinder?.Invoke(img);
+            var plan = AutoPro.Plan(img, faces).Scaled(k);
             onPlan?.Invoke(plan);
-            if (!plan.Grade.IsNeutral) img = Next(img, ColorGrade.Apply(img, plan.Grade));   // sửa nền: cân bằng trắng, phơi sáng, vùng sáng / tối, màu
-            if (plan.FillLight > 0) img = Next(img, FillLight.Apply(img, plan.FillLight));  // ngược sáng: nâng vùng tối, giữ vùng sáng
-            dehaze = Math.Max(dehaze, plan.Dehaze);
-            denoise = Math.Max(denoise, plan.Denoise);
-            tone = Math.Max(tone, plan.LocalTone);
-            skin = Math.Max(skin, plan.SkinSmooth);
+            if (k > 0)
+            {
+                if (plan.Denoise > 0) img = Next(img, Snapo.Core.Denoise.Apply(img, plan.Denoise));   // trước khi nâng sáng, lúc nhiễu còn nhỏ
+                img = Next(img, FaceRetouch.Apply(img, faces, plan.SkinSmooth));
+                img = Next(img, AutoDevelop.Apply(img, plan, faces));
+                img = Next(img, Snapo.Core.Sharpen.Natural(img, plan.Sharpen, faces));
+            }
         }
 
         if (advanced != null)
@@ -117,9 +125,11 @@ public static class Pipeline
             if (advanced.Sky != SkyMode.None) img = Next(img, SkyTool.Apply(img, advanced.Sky, advanced.SkyPreset, advanced.SkyStrength));
         }
 
-        var result = Next(img, PhotoProcessor.Apply(img, look, options));
+        // Ảnh đã được chỉnh tự động thì không cân bằng thêm lần nữa: hai lần chồng nhau làm lệch màu và bệt sáng.
+        var lookOptions = auto ? new ProcessOptions { Intensity = options?.Intensity ?? 1.0, AutoCorrect = false, GrainSeed = (options ?? new ProcessOptions()).GrainSeed } : options;
+        var result = auto && look.IsAuto ? img : Next(img, PhotoProcessor.Apply(img, look, lookOptions));
         img = null!;
-        double blemish = Math.Max(advanced?.Blemish ?? 0, plan?.Blemish ?? 0);
+        double blemish = advanced?.Blemish ?? 0;
         if (blemish > 0) result = Next(result, Blemish.Apply(result, blemish));
         if (skin > 0) result = Next(result, SkinSmooth.Apply(result, skin * Math.Clamp(options?.Intensity ?? 1.0, 0, 1)));
         if (advanced?.Style != null)
@@ -130,7 +140,7 @@ public static class Pipeline
 
         if (advanced?.Grade != null && !advanced.Grade.IsNeutral) result = Next(result, ColorGrade.Apply(result, advanced.Grade));
         if ((advanced?.Studio ?? 0) > 0) result = Next(result, StudioLight.Apply(result, advanced!.Studio));
-        double sharpen = Math.Max(advanced?.Sharpen ?? 0, plan?.Sharpen ?? 0);
+        double sharpen = advanced?.Sharpen ?? 0;
         if (sharpen > 0) result = Next(result, Sharpen.Apply(result, sharpen));
 
         if (tools != null)

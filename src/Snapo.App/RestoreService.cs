@@ -14,7 +14,7 @@ public static class RestoreService
     static readonly object Gate = new();
 
     /// <summary>Giới hạn điểm ảnh đưa vào mạng: điện thoại yếu hơn nên làm ở cỡ nhỏ hơn.</summary>
-    static double MaxPixels => OperatingSystem.IsAndroid() ? 1_000_000 : 2_000_000;
+    static double MaxPixels => OperatingSystem.IsAndroid() ? 800_000 : 1_500_000;
 
     public static PixelImage Sharpen(PixelImage img, double blur, IProgress<double>? progress, CancellationToken ct)
     {

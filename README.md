@@ -7,13 +7,14 @@ Chỉnh ảnh tự động nhiều phong cách cho người **không biết gì 
 ## Tính năng
 
 - **10 phong cách**: Tự động, Tươi sáng, Phong cảnh, Hoàng hôn, Điện ảnh, Film cổ điển, Đen trắng, Chân dung mịn, Đồ ăn, Mát biển
-- **Tự động**: app phân tích ảnh (màu da, cây cỏ, bầu trời, độ sáng) rồi tự chọn phong cách hợp nhất
+- **Tự động**: app đọc ảnh rồi chỉnh theo từng vùng (khuôn mặt, vùng tối, bầu trời, chi tiết), làm đều màu da và mờ mụn khi có người
 - Thanh trượt cường độ, nút so sánh với ảnh gốc, tự cân bằng sáng và màu
 - **Giao diện chuyên nghiệp 6 trang**: Trang chủ, Chỉnh sửa ảnh, AI Studio, Hàng loạt, Thư viện, Cài đặt; màn hình chỉnh sửa có hộp công cụ, ảnh với so sánh Trước | Sau, bảng 4 tab (Điều chỉnh, AI Studio, Hiệu ứng, Xuất ảnh)
 - **Hoàn tác / Làm lại / Lịch sử** cho mọi thông số, đặt lại từng thanh (bấm đúp) hoặc tất cả, mở nhiều ảnh cùng lúc
 - **Dự án `.snapo`** (chỉ lưu cách chỉnh, không đụng ảnh gốc) và bản nháp tự lưu
 - **Xuất ảnh**: JPEG/PNG, chất lượng, kích thước tối đa, giữ thông tin ảnh gốc (EXIF)
 - **AI chạy trên máy** (tải một lần, dùng offline): tách nền / thay nền, xóa người lọt vào ảnh; trang AI Studio quản lý mô hình
+- **Cứu ảnh mờ, ảnh tối**: một nút bấm, AI làm nét ngay trên máy (có sẵn trong app, không cần tải) và làm sáng riêng vùng tối
 - **Xử lý hàng loạt** nhiều ảnh hoặc cả thư mục, có tiến độ, nút Dừng, báo cáo; kết quả có đuôi `_snapo`, không bao giờ đè ảnh gốc
 - **Nâng cao**: khử sương mù, làm đậm hoặc thay bầu trời, học phong cách màu từ một ảnh mẫu
 - Tự xoay ảnh đúng chiều theo EXIF (ảnh chụp bằng điện thoại)

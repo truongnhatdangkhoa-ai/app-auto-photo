@@ -9,7 +9,7 @@ public static class LowLight
 {
     const int MapSide = 640;
 
-    /// <param name="amount">0..1. Mức 1 nâng vùng tối nhất khoảng 5 lần.</param>
+    /// <param name="amount">0..1. Mức 1 nâng vùng tối nhất khoảng 6 lần.</param>
     public static PixelImage Apply(PixelImage src, double amount)
     {
         ArgumentNullException.ThrowIfNull(src);
@@ -17,7 +17,7 @@ public static class LowLight
         if (amount < 0.01) return src;
         int w = src.Width, h = src.Height;
         var (ma, mb, mw, mh) = LightMap(src);
-        float k = 1f + 4.2f * (float)amount;
+        float k = 1f + 5f * (float)amount;
         byte[] s = src.Rgba;
         var d = new byte[s.Length];
         var lift = new byte[w * h];   // mức đã nâng của từng điểm, để biết chỗ nào cần khử nhiễu
@@ -44,8 +44,10 @@ public static class LowLight
                 // giữ màu đen thật là đen: phần gần như không có ánh sáng chỉ được nâng một phần
                 float deep = Math.Clamp(v / 0.05f, 0f, 1f);
                 gain = 1f + (gain - 1f) * (0.45f + 0.55f * deep);
-                float peak = v * gain;
-                if (peak > 0.9f && gain > 1f) gain = Math.Max(1f, (0.9f + 0.1f * MathF.Tanh((peak - 0.9f) / 0.1f)) / v);
+                // điểm càng sáng sẵn thì càng còn ít chỗ để nâng: không bao giờ chạm trắng
+                float room = 0.7f * (1f - v);
+                if (gain > 1f && room > 1e-4f && v > 0f) gain = (v + room * MathF.Tanh(v * (gain - 1f) / room)) / v;
+                else gain = 1f;
                 float ev = MathF.Log2(gain);
                 float lum = (0.299f * r + 0.587f * g + 0.114f * bl) * gain;
                 float sat = 1f - 0.07f * Math.Min(ev, 2.5f);   // nâng nhiều thì màu dễ gắt
